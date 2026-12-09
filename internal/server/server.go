@@ -42,6 +42,8 @@ func New(cfg config.Config, store *fs.Store, authManager *auth.Manager) *Server 
 	mux.HandleFunc("POST /api/auth/logout", s.requireAuth(s.handleLogout))
 	mux.HandleFunc("GET /api/auth/session", s.handleSession)
 	mux.HandleFunc("GET /api/fs/list", s.requireAuth(s.handleList))
+	mux.HandleFunc("GET /api/fs/file", s.requireAuth(s.handleGetFile))
+	mux.HandleFunc("PUT /api/fs/file", s.requireAuth(s.handleSaveFile))
 	mux.HandleFunc("GET /", s.handleRoot)
 
 	s.httpServer = &http.Server{
