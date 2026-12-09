@@ -1,0 +1,61 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { App } from './app';
+import { AuthService } from './core/auth.service';
+
+describe('App', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+  });
+
+  it('should render login screen when session is unauthenticated', async () => {
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const req = httpTesting.expectOne('/api/auth/session');
+    req.flush({ authenticated: false, readOnly: false });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Sign in');
+    httpTesting.verify();
+  });
+
+  it('should render file browser when authenticated', async () => {
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    auth.status.set('authenticated');
+    auth.csrfToken.set('test-csrf');
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const sessionReq = httpTesting.expectOne('/api/auth/session');
+    sessionReq.flush({ authenticated: true, csrfToken: 'test-csrf', readOnly: true });
+
+    const listReq = httpTesting.expectOne('/api/fs/list');
+    listReq.flush({
+      path: '.',
+      readOnly: true,
+      entries: [
+        { name: 'docs', path: 'docs', isDir: true, size: 0, modTime: '2026-12-09T10:00:00Z' },
+        { name: 'README.md', path: 'README.md', isDir: false, size: 512, modTime: '2026-12-09T10:00:00Z' },
+      ],
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Read-only');
+    expect(el.textContent).toContain('docs');
+    expect(el.textContent).toContain('README.md');
+    httpTesting.verify();
+  });
+});

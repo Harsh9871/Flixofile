@@ -1,0 +1,177 @@
+<div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <span class="text-base font-semibold tracking-tight text-slate-900">Flixofile</span>
+        @if (auth.readOnly()) {
+          <span class="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+            Read-only
+          </span>
+        } @else {
+          <span class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+            Read-write
+          </span>
+        }
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="refresh()"
+          class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Refresh
+        </button>
+        <button
+          type="button"
+          (click)="auth.logout()"
+          class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Sign out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6">
+    <!-- Breadcrumb Bar -->
+    <nav
+      aria-label="Breadcrumb"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
+    >
+      <div class="flex flex-wrap items-center gap-1 text-sm">
+        @for (crumb of breadcrumbs(); track crumb.path; let last = $last) {
+          @if (!$first) {
+            <span class="text-slate-400">/</span>
+          }
+          <button
+            type="button"
+            (click)="loadDirectory(crumb.path)"
+            [class]="
+              last
+                ? 'rounded px-1.5 py-0.5 font-medium text-slate-900'
+                : 'rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            "
+          >
+            {{ crumb.label }}
+          </button>
+        }
+      </div>
+
+      @if (canGoUp()) {
+        <button
+          type="button"
+          (click)="goUp()"
+          class="rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+        >
+          Up
+        </button>
+      }
+    </nav>
+
+    @if (errorMessage(); as err) {
+      <div class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        {{ err }}
+      </div>
+    }
+
+    <!-- Main Two-Pane Workspace -->
+    <div class="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
+      <!-- File Browser -->
+      <section class="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-7">
+        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
+          <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Files</h2>
+          <span class="text-xs text-slate-500">{{ entries().length }} items</span>
+        </div>
+
+        @if (loading()) {
+          <div class="px-4 py-12 text-center text-sm text-slate-500">Loading directory...</div>
+        } @else if (entries().length === 0) {
+          <div class="px-4 py-12 text-center text-sm text-slate-500">This directory is empty.</div>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="border-b border-slate-100 bg-slate-50 text-xs font-medium text-slate-500">
+                <tr>
+                  <th class="px-4 py-2">Name</th>
+                  <th class="px-4 py-2">Size</th>
+                  <th class="hidden px-4 py-2 sm:table-cell">Modified</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (entry of entries(); track entry.path) {
+                  <tr
+                    (click)="openEntry(entry)"
+                    [class]="
+                      selectedEntry()?.path === entry.path
+                        ? 'cursor-pointer bg-slate-100'
+                        : 'cursor-pointer hover:bg-slate-50'
+                    "
+                  >
+                    <td class="px-4 py-2.5 font-medium text-slate-900">
+                      <span class="inline-flex items-center gap-2">
+                        @if (entry.isDir) {
+                          <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                            DIR
+                          </span>
+                        } @else {
+                          <span class="rounded bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
+                            FILE
+                          </span>
+                        }
+                        <span class="truncate">{{ entry.name }}</span>
+                      </span>
+                    </td>
+                    <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">
+                      {{ formatSize(entry.size, entry.isDir) }}
+                    </td>
+                    <td class="hidden px-4 py-2.5 whitespace-nowrap text-slate-500 sm:table-cell">
+                      {{ formatDate(entry.modTime) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Preview / Editor Panel -->
+      <section class="flex flex-col rounded-lg border border-slate-200 bg-white lg:col-span-5">
+        <div class="border-b border-slate-200 px-4 py-2.5">
+          <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+            Preview &amp; Editor
+          </h2>
+        </div>
+
+        @if (selectedEntry(); as file) {
+          <div class="flex flex-1 flex-col gap-3 p-4 text-sm">
+            <div>
+              <div class="text-base font-semibold text-slate-900">{{ file.name }}</div>
+              <div class="mt-0.5 font-mono text-xs text-slate-500">{{ file.path }}</div>
+            </div>
+
+            <dl class="grid grid-cols-2 gap-2 rounded-md border border-slate-100 bg-slate-50 p-3 text-xs">
+              <div>
+                <dt class="text-slate-500">Size</dt>
+                <dd class="mt-0.5 font-medium text-slate-900">{{ formatSize(file.size, false) }}</dd>
+              </div>
+              <div>
+                <dt class="text-slate-500">Modified</dt>
+                <dd class="mt-0.5 font-medium text-slate-900">{{ formatDate(file.modTime) }}</dd>
+              </div>
+            </dl>
+
+            <div class="flex flex-1 items-center justify-center rounded-md border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+              Text editing (Monaco Editor) and file previews will be attached here in Steps 5 and 6.
+            </div>
+          </div>
+        } @else {
+          <div class="flex flex-1 items-center justify-center p-8 text-center text-sm text-slate-500">
+            Select a file to inspect its details, preview, or edit.
+          </div>
+        }
+      </section>
+    </div>
+  </main>
+</div>
