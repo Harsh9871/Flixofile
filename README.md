@@ -11,6 +11,22 @@ A lightweight, self-hosted, single-binary web file manager for Linux servers.
 - **Monaco Editor & Previews:** Built-in syntax-highlighted editor with atomic saves, inline image & PDF previews, multipart uploads, downloads, and search.
 - **Single Linux binary:** Angular + Tailwind CSS + Monaco Editor production assets are embedded directly into the Go executable.
 
+## Installation (Ubuntu / Debian via `apt`)
+
+Once the signed APT repository is published on GitHub Pages (`gh-pages`):
+
+```bash
+curl -fsSL https://harsh9871.github.io/Flixofile/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/flixofile.gpg
+echo "deb [signed-by=/usr/share/keyrings/flixofile.gpg] https://harsh9871.github.io/Flixofile/apt stable main" | sudo tee /etc/apt/sources.list.d/flixofile.list
+sudo apt update && sudo apt install flixofile
+```
+
+Or install directly from a GitHub Release `.deb`:
+
+```bash
+sudo apt install ./flixofile_<version>_amd64.deb
+```
+
 ## Quick Start
 
 Run Flixofile in the directory you want to manage:
@@ -68,6 +84,14 @@ make build && sudo make install
 # Or without sudo into ~/.local/bin:
 install -d ~/.local/bin && install -m 0755 flixofile ~/.local/bin/flixofile
 ```
+
+## Publishing `.deb` & APT Releases
+
+Tagging a release (e.g. `git tag v0.1.0 && git push origin v0.1.0`) triggers [release-apt.yml](.github/workflows/release-apt.yml) to build `amd64` and `arm64` `.deb` packages, attach them to a GitHub Release, and publish a signed APT repository to `gh-pages`.
+
+One-time repository setup:
+1. Generate a signing GPG key (`gpg --full-generate-key`) and add the exported private key (`gpg --armor --export-secret-keys <KEY_ID>`) as GitHub Actions secret `APT_GPG_PRIVATE_KEY` (and `APT_GPG_PASSPHRASE` if passphrase-protected).
+2. Enable **GitHub Pages** in repository Settings → Pages → Deploy from branch `gh-pages` (`/ (root)`).
 
 ## Running Tests
 

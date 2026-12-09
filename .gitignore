@@ -1,7 +1,9 @@
-# Compiled binaries
+# Compiled binaries & packages
 /flixofile
 /flixofile-*
+/dist/
 *.exe
+*.deb
 
 # Go test / coverage artifacts
 /coverage.out

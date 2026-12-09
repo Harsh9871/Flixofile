@@ -25,6 +25,10 @@ func main() {
 		if errors.Is(err, flag.ErrHelp) {
 			os.Exit(0)
 		}
+		if errors.Is(err, config.ErrVersionRequested) {
+			fmt.Printf("flixofile %s\n", config.Version)
+			os.Exit(0)
+		}
 		fmt.Fprintf(os.Stderr, "flixofile: %v\n", err)
 		os.Exit(1)
 	}

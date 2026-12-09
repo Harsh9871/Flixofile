@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"io"
 	"math/big"
 	"os"
@@ -158,5 +159,11 @@ func TestAllowRootOverride(t *testing.T) {
 	}
 	if !cfg.AllowRoot {
 		t.Errorf("AllowRoot = false, want true")
+	}
+}
+
+func TestVersionFlag(t *testing.T) {
+	if _, err := parseFlagsWith([]string{"--version"}, 1000, io.Discard); !errors.Is(err, ErrVersionRequested) {
+		t.Errorf("--version err = %v, want ErrVersionRequested", err)
 	}
 }

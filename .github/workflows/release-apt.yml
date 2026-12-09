@@ -1,0 +1,109 @@
+name: Release & Publish APT Repository
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag/version (e.g., v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            RAW_VER="${{ inputs.version }}"
+          else
+            RAW_VER="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${RAW_VER}" >> "$GITHUB_OUTPUT"
+          echo "version=${RAW_VER#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies and build frontend
+        run: |
+          cd web
+          npm ci
+          NG_CLI_ANALYTICS=false npm run build
+          cd ..
+          find internal/webui/dist -mindepth 1 ! -name '.gitkeep' -delete
+          cp -R web/dist/flixofile-web/browser/. internal/webui/dist/
+
+      - name: Run tests
+        run: make test
+
+      - name: Build .deb packages (amd64 and arm64)
+        run: |
+          chmod +x packaging/deb/build-deb.sh packaging/apt/build-repo.sh
+          packaging/deb/build-deb.sh "${{ steps.meta.outputs.version }}" amd64 dist
+          packaging/deb/build-deb.sh "${{ steps.meta.outputs.version }}" arm64 dist
+          (cd dist && sha256sum *.deb > SHA256SUMS)
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/*.deb
+            dist/SHA256SUMS
+
+      - name: Import APT signing GPG key
+        id: gpg
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: |
+          if [[ -z "${APT_GPG_PRIVATE_KEY}" ]]; then
+            echo "APT_GPG_PRIVATE_KEY secret is not set; cannot sign APT repository." >&2
+            exit 1
+          fi
+          echo "${APT_GPG_PRIVATE_KEY}" | gpg --batch --import
+          KEY_ID="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          echo "key_id=${KEY_ID}" >> "$GITHUB_OUTPUT"
+
+      - name: Update signed APT repository on gh-pages
+        env:
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          SITE_DIR="$(mktemp -d)"
+          if git fetch origin gh-pages 2>/dev/null; then
+            git archive origin/gh-pages | tar -x -C "${SITE_DIR}"
+          fi
+
+          packaging/apt/build-repo.sh "${SITE_DIR}" dist "${{ steps.gpg.outputs.key_id }}"
+          touch "${SITE_DIR}/.nojekyll"
+
+          cd "${SITE_DIR}"
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(apt): publish flixofile ${{ steps.meta.outputs.tag }}"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force origin gh-pages

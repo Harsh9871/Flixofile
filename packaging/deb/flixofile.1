@@ -1,0 +1,47 @@
+.TH FLIXOFILE 1 "December 2026" "Flixofile" "User Commands"
+.SH NAME
+flixofile \- lightweight self-hosted web file manager for Linux servers
+.SH SYNOPSIS
+.B flixofile
+[\fIOPTIONS\fR]
+.SH DESCRIPTION
+.B flixofile
+starts a foreground HTTP/HTTPS server exposing the current working directory
+(or the directory given by \fB\-\-root\fR) through a browser-based file manager
+protected by rotating temporary credentials and \fBos.Root\fR path confinement.
+.SH OPTIONS
+.TP
+.BI \-\-root " DIR"
+Root directory to manage (default: current working directory).
+.TP
+.BI \-\-mode " MODE"
+Access mode: \fBlocalhost\fR (default), \fBlan\fR, or \fBpublic\fR.
+.TP
+.BI \-\-host " IP"
+Bind address override.
+.TP
+.BI \-\-port " PORT"
+TCP port to listen on (default: 8765).
+.TP
+.B \-\-read\-only
+Disable file edits, uploads, creation, renaming, and deletion.
+.TP
+.BI \-\-tls\-cert " FILE"
+Path to PEM-encoded TLS certificate (required for public mode).
+.TP
+.BI \-\-tls\-key " FILE"
+Path to PEM-encoded TLS private key (required for public mode).
+.TP
+.B \-\-acknowledge\-public
+Explicitly acknowledge exposing Flixofile to the public internet.
+.TP
+.BI \-\-max\-upload\-mb " N"
+Maximum upload size per request in MiB (default: 100).
+.TP
+.B \-\-allow\-root
+Allow running as the root user (not recommended).
+.TP
+.B \-\-version
+Print version and exit.
+.SH AUTHOR
+Harsh Raithatha
