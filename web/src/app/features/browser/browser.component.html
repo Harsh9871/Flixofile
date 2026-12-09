@@ -1,83 +1,81 @@
 <div class="flex h-screen flex-col overflow-hidden bg-[#0B0D12] text-zinc-100">
-  <!-- Top Command Header -->
-  <header class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-zinc-800/90 bg-[#10131B] px-4">
-    <div class="flex items-center gap-3">
-      <div class="flex items-center gap-2">
-        <div class="flex h-7 w-7 items-center justify-center rounded-md border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
-          </svg>
-        </div>
-        <span class="text-sm font-semibold tracking-tight text-zinc-100">Flixofile</span>
-      </div>
-
+  <!-- Minimal Architectural Top Bar -->
+  <header class="grid h-10 shrink-0 grid-cols-[auto_1fr_auto] items-center gap-4 border-b border-zinc-800/80 bg-[#0E1117] px-3.5">
+    <div class="flex items-center gap-2.5">
+      <a
+        href="#"
+        (click)="$event.preventDefault(); loadDirectory('.')"
+        class="inline-flex items-baseline gap-1 font-mono text-sm font-semibold tracking-tight text-zinc-100 hover:text-white"
+      >
+        <span class="text-cyan-400">//</span><span>flixofile</span>
+      </a>
+      <span class="text-zinc-700">&middot;</span>
       @if (auth.readOnly()) {
-        <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-          <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+        <span class="font-mono text-[11px] font-medium tracking-wide text-amber-400/90 uppercase">
           Read-only
         </span>
       } @else {
-        <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+        <span class="font-mono text-[11px] font-medium tracking-wide text-zinc-400 uppercase">
           Read-write
         </span>
       }
     </div>
 
-    <div class="flex items-center gap-2">
-      <form (ngSubmit)="runSearch()" class="flex items-center gap-1.5">
-        <div class="relative flex items-center">
-          <svg
-            class="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-500"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path stroke-linecap="round" d="m20 20-3.5-3.5" />
-          </svg>
-          <input
-            type="search"
-            name="searchQuery"
-            [(ngModel)]="searchQuery"
-            placeholder="Search files & folders..."
-            class="h-8 w-44 rounded-md border border-zinc-800 bg-[#0B0D12] pr-2.5 pl-8 text-xs text-zinc-100 placeholder-zinc-500 transition focus:border-cyan-500/60 focus:outline-none sm:w-64"
-          />
-        </div>
-        <button
-          type="submit"
-          class="h-8 rounded-md border border-zinc-800 bg-[#151924] px-2.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+    <form (ngSubmit)="runSearch()" class="mx-auto flex w-full max-w-md items-center">
+      <div class="relative flex w-full items-center">
+        <svg
+          class="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-600"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
         >
-          Search
-        </button>
+          <circle cx="11" cy="11" r="7" />
+          <path stroke-linecap="round" d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          #searchInput
+          type="search"
+          name="searchQuery"
+          [(ngModel)]="searchQuery"
+          (keydown.escape)="clearSearch()"
+          placeholder="Jump to file or folder..."
+          class="h-7 w-full rounded border border-zinc-800/90 bg-[#080A0F] pr-14 pl-8 font-mono text-xs text-zinc-200 placeholder-zinc-600 transition focus:border-zinc-600 focus:bg-[#0B0D12] focus:outline-none"
+        />
         @if (activeSearch() !== null) {
           <button
             type="button"
             (click)="clearSearch()"
-            class="h-8 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
+            class="absolute right-1.5 rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
           >
-            Clear
+            clear
           </button>
+        } @else {
+          <kbd class="pointer-events-none absolute right-2 font-mono text-[10px] text-zinc-600">/</kbd>
         }
-      </form>
+      </div>
+    </form>
 
+    <div class="flex items-center gap-2 text-xs">
       <button
         type="button"
         (click)="refresh()"
-        title="Refresh"
+        title="Refresh directory"
         aria-label="Refresh"
-        class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-800 bg-[#151924] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100"
+        class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-zinc-400 transition hover:bg-zinc-800/60 hover:text-zinc-100"
       >
-        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" />
         </svg>
+        <span class="hidden sm:inline">Sync</span>
       </button>
+
+      <span class="h-3.5 w-px bg-zinc-800"></span>
 
       <button
         type="button"
         (click)="auth.logout()"
-        class="h-8 rounded-md border border-zinc-800 bg-[#151924] px-3 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+        class="rounded px-2 py-1 text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-300"
       >
         Sign out
       </button>
