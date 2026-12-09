@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/json"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -34,6 +35,7 @@ func newTestServer(t *testing.T) (*Server, auth.Credentials, string) {
 
 	cfg := config.Config{
 		RootDir:          rootDir,
+		Mode:             config.ModeLocalhost,
 		Host:             "127.0.0.1",
 		Port:             8765,
 		RotationInterval: 60 * time.Second,
@@ -42,6 +44,13 @@ func newTestServer(t *testing.T) (*Server, auth.Credentials, string) {
 	}
 
 	return New(cfg, store, authMgr), creds, rootDir
+}
+
+func newLocalReq(method, target string, body io.Reader) *http.Request {
+	r := httptest.NewRequest(method, target, body)
+	r.RemoteAddr = "127.0.0.1:50000"
+	r.Host = "127.0.0.1:8765"
+	return r
 }
 
 func doJSONLogin(t *testing.T, handler http.Handler, creds auth.Credentials, useTLS bool) (*http.Cookie, string, *httptest.ResponseRecorder) {
@@ -54,8 +63,7 @@ func doJSONLogin(t *testing.T, handler http.Handler, creds auth.Credentials, use
 		t.Fatal(err)
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewReader(body))
-	req.RemoteAddr = "127.0.0.1:50000"
+	req := newLocalReq(http.MethodPost, "/api/auth/login", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if useTLS {
 		req.TLS = &tls.ConnectionState{}
@@ -92,7 +100,7 @@ func TestAuthFlowSessionSurvivesRotationAndCSRF(t *testing.T) {
 	}
 
 	// Unauthenticated request to protected endpoint must fail with 401.
-	unauthReq := httptest.NewRequest(http.MethodGet, "/api/fs/list", nil)
+	unauthReq := newLocalReq(http.MethodGet, "/api/fs/list", nil)
 	unauthRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(unauthRec, unauthReq)
 	if unauthRec.Code != http.StatusUnauthorized {
@@ -120,7 +128,7 @@ func TestAuthFlowSessionSurvivesRotationAndCSRF(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	listReq := httptest.NewRequest(http.MethodGet, "/api/fs/list", nil)
+	listReq := newLocalReq(http.MethodGet, "/api/fs/list", nil)
 	listReq.AddCookie(cookie)
 	listRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(listRec, listReq)
@@ -129,7 +137,7 @@ func TestAuthFlowSessionSurvivesRotationAndCSRF(t *testing.T) {
 	}
 
 	// Logout without CSRF token must be rejected with 403.
-	badLogout := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	badLogout := newLocalReq(http.MethodPost, "/api/auth/logout", nil)
 	badLogout.AddCookie(cookie)
 	badLogoutRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(badLogoutRec, badLogout)
@@ -138,7 +146,7 @@ func TestAuthFlowSessionSurvivesRotationAndCSRF(t *testing.T) {
 	}
 
 	// Logout with valid CSRF token succeeds and invalidates the session.
-	goodLogout := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	goodLogout := newLocalReq(http.MethodPost, "/api/auth/logout", nil)
 	goodLogout.AddCookie(cookie)
 	goodLogout.Header.Set("X-CSRF-Token", csrfToken)
 	goodLogoutRec := httptest.NewRecorder()
@@ -147,7 +155,7 @@ func TestAuthFlowSessionSurvivesRotationAndCSRF(t *testing.T) {
 		t.Fatalf("logout with CSRF status = %d, want 200", goodLogoutRec.Code)
 	}
 
-	afterLogoutReq := httptest.NewRequest(http.MethodGet, "/api/fs/list", nil)
+	afterLogoutReq := newLocalReq(http.MethodGet, "/api/fs/list", nil)
 	afterLogoutReq.AddCookie(cookie)
 	afterLogoutRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(afterLogoutRec, afterLogoutReq)
@@ -206,7 +214,7 @@ func TestGetAndSaveTextFileWithContentDetection(t *testing.T) {
 	cookie, csrfToken, _ := doJSONLogin(t, srv.Handler(), creds, false)
 
 	// Extensionless Dockerfile is detected as text with dockerfile language.
-	getReq := httptest.NewRequest(http.MethodGet, "/api/fs/file?path=Dockerfile", nil)
+	getReq := newLocalReq(http.MethodGet, "/api/fs/file?path=Dockerfile", nil)
 	getReq.AddCookie(cookie)
 	getRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(getRec, getReq)
@@ -228,7 +236,7 @@ func TestGetAndSaveTextFileWithContentDetection(t *testing.T) {
 	}
 
 	// Binary disguised as .txt must not be returned as editable text.
-	binReq := httptest.NewRequest(http.MethodGet, "/api/fs/file?path=binary.txt", nil)
+	binReq := newLocalReq(http.MethodGet, "/api/fs/file?path=binary.txt", nil)
 	binReq.AddCookie(cookie)
 	binRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(binRec, binReq)
@@ -248,7 +256,7 @@ func TestGetAndSaveTextFileWithContentDetection(t *testing.T) {
 
 	// PUT without CSRF fails with 403; PUT with CSRF saves atomically.
 	payload := []byte(`{"path":"Dockerfile","content":"FROM alpine:3.21\n"}`)
-	noCSRF := httptest.NewRequest(http.MethodPut, "/api/fs/file", bytes.NewReader(payload))
+	noCSRF := newLocalReq(http.MethodPut, "/api/fs/file", bytes.NewReader(payload))
 	noCSRF.AddCookie(cookie)
 	noCSRFRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(noCSRFRec, noCSRF)
@@ -256,7 +264,7 @@ func TestGetAndSaveTextFileWithContentDetection(t *testing.T) {
 		t.Fatalf("PUT without CSRF status = %d, want 403", noCSRFRec.Code)
 	}
 
-	saveReq := httptest.NewRequest(http.MethodPut, "/api/fs/file", bytes.NewReader(payload))
+	saveReq := newLocalReq(http.MethodPut, "/api/fs/file", bytes.NewReader(payload))
 	saveReq.AddCookie(cookie)
 	saveReq.Header.Set("X-CSRF-Token", csrfToken)
 	saveRec := httptest.NewRecorder()
@@ -281,7 +289,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	cookie, csrfToken, _ := doJSONLogin(t, srv.Handler(), creds, false)
 
 	// 1. Create folder + file.
-	mkdirReq := httptest.NewRequest(http.MethodPost, "/api/fs/create", strings.NewReader(`{"path":"assets","isDir":true}`))
+	mkdirReq := newLocalReq(http.MethodPost, "/api/fs/create", strings.NewReader(`{"path":"assets","isDir":true}`))
 	mkdirReq.AddCookie(cookie)
 	mkdirReq.Header.Set("X-CSRF-Token", csrfToken)
 	mkdirRec := httptest.NewRecorder()
@@ -290,7 +298,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 		t.Fatalf("create dir status = %d: %s", mkdirRec.Code, mkdirRec.Body.String())
 	}
 
-	mkfileReq := httptest.NewRequest(http.MethodPost, "/api/fs/create", strings.NewReader(`{"path":"assets/note.txt","isDir":false}`))
+	mkfileReq := newLocalReq(http.MethodPost, "/api/fs/create", strings.NewReader(`{"path":"assets/note.txt","isDir":false}`))
 	mkfileReq.AddCookie(cookie)
 	mkfileReq.Header.Set("X-CSRF-Token", csrfToken)
 	mkfileRec := httptest.NewRecorder()
@@ -300,7 +308,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	}
 
 	// 2. Rename file.
-	renReq := httptest.NewRequest(http.MethodPost, "/api/fs/rename", strings.NewReader(`{"oldPath":"assets/note.txt","newPath":"assets/todo.txt"}`))
+	renReq := newLocalReq(http.MethodPost, "/api/fs/rename", strings.NewReader(`{"oldPath":"assets/note.txt","newPath":"assets/todo.txt"}`))
 	renReq.AddCookie(cookie)
 	renReq.Header.Set("X-CSRF-Token", csrfToken)
 	renRec := httptest.NewRecorder()
@@ -310,7 +318,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	}
 
 	// 3. Search finds renamed file.
-	searchReq := httptest.NewRequest(http.MethodGet, "/api/fs/search?q=todo", nil)
+	searchReq := newLocalReq(http.MethodGet, "/api/fs/search?q=todo", nil)
 	searchReq.AddCookie(cookie)
 	searchRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(searchRec, searchReq)
@@ -329,7 +337,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	_, _ = part.Write(pngData)
 	_ = mw.Close()
 
-	upReq := httptest.NewRequest(http.MethodPost, "/api/fs/upload?dir=assets", &body)
+	upReq := newLocalReq(http.MethodPost, "/api/fs/upload?dir=assets", &body)
 	upReq.AddCookie(cookie)
 	upReq.Header.Set("X-CSRF-Token", csrfToken)
 	upReq.Header.Set("Content-Type", mw.FormDataContentType())
@@ -346,7 +354,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	_, _ = bpart.Write(bytes.Repeat([]byte("x"), 64))
 	_ = bmw.Close()
 
-	bigReq := httptest.NewRequest(http.MethodPost, "/api/fs/upload?dir=assets", &bigBody)
+	bigReq := newLocalReq(http.MethodPost, "/api/fs/upload?dir=assets", &bigBody)
 	bigReq.AddCookie(cookie)
 	bigReq.Header.Set("X-CSRF-Token", csrfToken)
 	bigReq.Header.Set("Content-Type", bmw.FormDataContentType())
@@ -357,7 +365,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	}
 
 	// 5. Raw preview allows PNG inline, blocks HTML inline (415) to prevent XSS.
-	rawPNG := httptest.NewRequest(http.MethodGet, "/api/fs/raw?path=assets/logo.png", nil)
+	rawPNG := newLocalReq(http.MethodGet, "/api/fs/raw?path=assets/logo.png", nil)
 	rawPNG.AddCookie(cookie)
 	rawPNGRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rawPNGRec, rawPNG)
@@ -368,7 +376,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(rootDir, "assets/xss.html"), []byte("<script>alert(1)</script>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rawHTML := httptest.NewRequest(http.MethodGet, "/api/fs/raw?path=assets/xss.html", nil)
+	rawHTML := newLocalReq(http.MethodGet, "/api/fs/raw?path=assets/xss.html", nil)
 	rawHTML.AddCookie(cookie)
 	rawHTMLRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rawHTMLRec, rawHTML)
@@ -377,7 +385,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	}
 
 	// 6. Download forces attachment disposition.
-	dlReq := httptest.NewRequest(http.MethodGet, "/api/fs/download?path=assets/xss.html", nil)
+	dlReq := newLocalReq(http.MethodGet, "/api/fs/download?path=assets/xss.html", nil)
 	dlReq.AddCookie(cookie)
 	dlRec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(dlRec, dlReq)
@@ -386,7 +394,7 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	}
 
 	// 7. Delete removes the file.
-	delReq := httptest.NewRequest(http.MethodDelete, "/api/fs/delete?path=assets/todo.txt", nil)
+	delReq := newLocalReq(http.MethodDelete, "/api/fs/delete?path=assets/todo.txt", nil)
 	delReq.AddCookie(cookie)
 	delReq.Header.Set("X-CSRF-Token", csrfToken)
 	delRec := httptest.NewRecorder()
@@ -396,6 +404,83 @@ func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(rootDir, "assets/todo.txt")); !os.IsNotExist(err) {
 		t.Errorf("expected todo.txt to be deleted")
+	}
+}
+
+func TestAccessModesAndOriginProtection(t *testing.T) {
+	// 1. Localhost mode blocks non-loopback client IPs and DNS-rebinding Host headers.
+	localSrv, creds, _ := newTestServer(t)
+
+	nonLoopback := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	nonLoopback.RemoteAddr = "192.168.1.50:5555"
+	nonLoopback.Host = "127.0.0.1:8765"
+	rec := httptest.NewRecorder()
+	localSrv.Handler().ServeHTTP(rec, nonLoopback)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("localhost mode non-loopback IP status = %d, want 403", rec.Code)
+	}
+
+	dnsRebind := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	dnsRebind.RemoteAddr = "127.0.0.1:5555"
+	dnsRebind.Host = "evil.attacker:8765"
+	rec = httptest.NewRecorder()
+	localSrv.Handler().ServeHTTP(rec, dnsRebind)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("localhost mode non-loopback Host status = %d, want 403", rec.Code)
+	}
+
+	// Mismatched Origin header must fail CSRF check even with valid token.
+	cookie, csrfToken, _ := doJSONLogin(t, localSrv.Handler(), creds, false)
+	badOrigin := newLocalReq(http.MethodPost, "/api/auth/logout", nil)
+	badOrigin.AddCookie(cookie)
+	badOrigin.Header.Set("X-CSRF-Token", csrfToken)
+	badOrigin.Header.Set("Origin", "https://evil.example")
+	rec = httptest.NewRecorder()
+	localSrv.Handler().ServeHTTP(rec, badOrigin)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("mismatched Origin status = %d, want 403", rec.Code)
+	}
+
+	// 2. LAN mode allows private RFC1918 clients and blocks public IPs.
+	lanSrv, _, _ := newTestServer(t)
+	lanSrv.cfg.Mode = config.ModeLAN
+
+	lanReq := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	lanReq.RemoteAddr = "192.168.1.42:4000"
+	lanReq.Host = "192.168.1.10:8765"
+	rec = httptest.NewRecorder()
+	lanSrv.Handler().ServeHTTP(rec, lanReq)
+	if rec.Code != http.StatusOK {
+		t.Errorf("LAN mode private IP status = %d, want 200", rec.Code)
+	}
+
+	pubToLan := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	pubToLan.RemoteAddr = "203.0.113.10:4000"
+	pubToLan.Host = "192.168.1.10:8765"
+	rec = httptest.NewRecorder()
+	lanSrv.Handler().ServeHTTP(rec, pubToLan)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("LAN mode public IP status = %d, want 403", rec.Code)
+	}
+
+	// 3. Public mode allows public IPs and sets HSTS over TLS.
+	pubSrv, _, _ := newTestServer(t)
+	pubSrv.cfg.Mode = config.ModePublic
+	pubSrv.cfg.TLSCert = "cert.pem"
+	pubSrv.cfg.TLSKey = "key.pem"
+	pubSrv.cfg.AcknowledgePublic = true
+
+	pubReq := httptest.NewRequest(http.MethodGet, "/api/auth/session", nil)
+	pubReq.RemoteAddr = "203.0.113.10:4000"
+	pubReq.Host = "files.example.com"
+	pubReq.TLS = &tls.ConnectionState{}
+	rec = httptest.NewRecorder()
+	pubSrv.Handler().ServeHTTP(rec, pubReq)
+	if rec.Code != http.StatusOK {
+		t.Errorf("Public mode status = %d, want 200", rec.Code)
+	}
+	if rec.Header().Get("Strict-Transport-Security") == "" {
+		t.Errorf("expected HSTS header in public TLS mode")
 	}
 }
 
