@@ -42,8 +42,15 @@ func New(cfg config.Config, store *fs.Store, authManager *auth.Manager) *Server 
 	mux.HandleFunc("POST /api/auth/logout", s.requireAuth(s.handleLogout))
 	mux.HandleFunc("GET /api/auth/session", s.handleSession)
 	mux.HandleFunc("GET /api/fs/list", s.requireAuth(s.handleList))
+	mux.HandleFunc("GET /api/fs/search", s.requireAuth(s.handleSearch))
 	mux.HandleFunc("GET /api/fs/file", s.requireAuth(s.handleGetFile))
 	mux.HandleFunc("PUT /api/fs/file", s.requireAuth(s.handleSaveFile))
+	mux.HandleFunc("GET /api/fs/download", s.requireAuth(s.handleDownload))
+	mux.HandleFunc("GET /api/fs/raw", s.requireAuth(s.handleRawPreview))
+	mux.HandleFunc("POST /api/fs/create", s.requireAuth(s.handleCreate))
+	mux.HandleFunc("POST /api/fs/rename", s.requireAuth(s.handleRename))
+	mux.HandleFunc("DELETE /api/fs/delete", s.requireAuth(s.handleDelete))
+	mux.HandleFunc("POST /api/fs/upload", s.requireAuth(s.handleUpload))
 	mux.HandleFunc("GET /", s.handleRoot)
 
 	s.httpServer = &http.Server{
@@ -220,7 +227,10 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeFSError(w http.ResponseWriter, err error) {
+	var maxBytesErr *http.MaxBytesError
 	switch {
+	case errors.As(err, &maxBytesErr), errors.Is(err, fs.ErrTooLarge):
+		writeError(w, http.StatusRequestEntityTooLarge, "content exceeds maximum allowed size")
 	case errors.Is(err, fs.ErrInvalidPath), errors.Is(err, fs.ErrIsDir), errors.Is(err, fs.ErrRootProtected):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, fs.ErrReadOnly), errors.Is(err, fs.ErrSpecialFile):
@@ -229,8 +239,6 @@ func writeFSError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "path not found")
 	case errors.Is(err, fs.ErrAlreadyExists):
 		writeError(w, http.StatusConflict, err.Error())
-	case errors.Is(err, fs.ErrTooLarge):
-		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "filesystem operation failed")
 	}

@@ -3,7 +3,9 @@ package server
 import (
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/Harsh9871/Flixofile/internal/preview"
@@ -150,4 +152,75 @@ func (s *Server) handleSaveFile(w http.ResponseWriter, r *http.Request) {
 		"saved": true,
 		"entry": entry,
 	})
+}
+
+func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
+	relPath := strings.TrimSpace(r.URL.Query().Get("path"))
+	if relPath == "" {
+		writeError(w, http.StatusBadRequest, "missing path query parameter")
+		return
+	}
+
+	f, entry, err := s.store.OpenForRead(relPath)
+	if err != nil {
+		writeFSError(w, err)
+		return
+	}
+	defer f.Close()
+
+	disposition := mime.FormatMediaType("attachment", map[string]string{
+		"filename": path.Base(entry.Name),
+	})
+	if disposition == "" {
+		disposition = "attachment"
+	}
+
+	w.Header().Set("Content-Disposition", disposition)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	http.ServeContent(w, r, entry.Name, entry.ModTime, f)
+}
+
+func (s *Server) handleRawPreview(w http.ResponseWriter, r *http.Request) {
+	relPath := strings.TrimSpace(r.URL.Query().Get("path"))
+	if relPath == "" {
+		writeError(w, http.StatusBadRequest, "missing path query parameter")
+		return
+	}
+
+	f, entry, err := s.store.OpenForRead(relPath)
+	if err != nil {
+		writeFSError(w, err)
+		return
+	}
+	defer f.Close()
+
+	sample := make([]byte, sniffSampleBytes)
+	n, err := io.ReadFull(f, sample)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		writeError(w, http.StatusInternalServerError, "failed to inspect file")
+		return
+	}
+	info := preview.Inspect(entry.Name, sample[:n])
+	if info.Kind != preview.KindImage && info.Kind != preview.KindPDF {
+		writeError(w, http.StatusUnsupportedMediaType, "inline preview is only supported for images and PDFs")
+		return
+	}
+
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to stream file")
+		return
+	}
+
+	disposition := mime.FormatMediaType("inline", map[string]string{
+		"filename": path.Base(entry.Name),
+	})
+	if disposition != "" {
+		w.Header().Set("Content-Disposition", disposition)
+	}
+	w.Header().Set("Content-Type", info.MimeType)
+	// Restrict active content execution for embedded previews (e.g., PDFs).
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; object-src 'self'")
+	// Allow same-origin iframe rendering specifically for PDF previews.
+	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+	http.ServeContent(w, r, entry.Name, entry.ModTime, f)
 }
