@@ -36,6 +36,8 @@ export class MonacoEditorComponent implements OnInit {
   private readonly loader = inject(MonacoLoaderService);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly path = input<string>('');
+  readonly openPaths = input<string[]>([]);
   readonly value = input<string>('');
   readonly language = input<string>('plaintext');
   readonly readOnly = input<boolean>(false);
@@ -49,40 +51,71 @@ export class MonacoEditorComponent implements OnInit {
   private readonly editorHost = viewChild.required<ElementRef<HTMLDivElement>>('editorHost');
   private monacoApi: typeof Monaco | null = null;
   private editor: Monaco.editor.IStandaloneCodeEditor | null = null;
+  private readonly models = new Map<string, Monaco.editor.ITextModel>();
   private applyingExternalUpdate = false;
 
   constructor() {
     effect(() => {
+      const activePath = this.path();
       const nextValue = this.value();
       const nextLang = this.language() || 'plaintext';
       const nextReadOnly = this.readOnly();
+      const keptPaths = new Set(this.openPaths());
 
       if (!this.editor || !this.monacoApi) {
         return;
       }
 
-      const model = this.editor.getModel();
-      if (model && model.getValue() !== nextValue) {
+      // Dispose models for closed tabs.
+      for (const [modelPath, model] of this.models.entries()) {
+        if (!keptPaths.has(modelPath) && modelPath !== activePath) {
+          model.dispose();
+          this.models.delete(modelPath);
+        }
+      }
+
+      const model = this.getOrCreateModel(activePath, nextValue, nextLang);
+      if (this.editor.getModel() !== model) {
+        this.applyingExternalUpdate = true;
+        this.editor.setModel(model);
+        this.applyingExternalUpdate = false;
+      } else if (model.getValue() !== nextValue) {
         this.applyingExternalUpdate = true;
         model.setValue(nextValue);
         this.applyingExternalUpdate = false;
       }
-      if (model) {
-        this.monacoApi.editor.setModelLanguage(model, nextLang);
-      }
+
+      this.monacoApi.editor.setModelLanguage(model, nextLang);
       this.editor.updateOptions({ readOnly: nextReadOnly });
     });
 
     this.destroyRef.onDestroy(() => {
-      const model = this.editor?.getModel();
       this.editor?.dispose();
-      model?.dispose();
       this.editor = null;
+      for (const model of this.models.values()) {
+        model.dispose();
+      }
+      this.models.clear();
     });
   }
 
   ngOnInit(): void {
     void this.initEditor();
+  }
+
+  private getOrCreateModel(
+    filePath: string,
+    initialValue: string,
+    lang: string,
+  ): Monaco.editor.ITextModel {
+    const key = filePath || '__untitled__';
+    const existing = this.models.get(key);
+    if (existing && !existing.isDisposed()) {
+      return existing;
+    }
+    const created = this.monacoApi!.editor.createModel(initialValue, lang);
+    this.models.set(key, created);
+    return created;
   }
 
   private async initEditor(): Promise<void> {
@@ -105,9 +138,13 @@ export class MonacoEditorComponent implements OnInit {
       });
 
       const hostEl = this.editorHost().nativeElement;
-      const model = monaco.editor.createModel(this.value(), this.language() || 'plaintext');
+      const initialModel = this.getOrCreateModel(
+        this.path(),
+        this.value(),
+        this.language() || 'plaintext',
+      );
       this.editor = monaco.editor.create(hostEl, {
-        model,
+        model: initialModel,
         theme: 'flixo-dark',
         readOnly: this.readOnly(),
         automaticLayout: true,
