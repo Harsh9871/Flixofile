@@ -18,6 +18,7 @@ import (
 	"github.com/Harsh9871/Flixofile/internal/auth"
 	"github.com/Harsh9871/Flixofile/internal/config"
 	"github.com/Harsh9871/Flixofile/internal/fs"
+	"github.com/Harsh9871/Flixofile/internal/webui"
 )
 
 const maxLoginBodyBytes = 4096
@@ -52,7 +53,10 @@ func New(cfg config.Config, store *fs.Store, authManager *auth.Manager) *Server 
 	mux.HandleFunc("POST /api/fs/rename", s.requireAuth(s.handleRename))
 	mux.HandleFunc("DELETE /api/fs/delete", s.requireAuth(s.handleDelete))
 	mux.HandleFunc("POST /api/fs/upload", s.requireAuth(s.handleUpload))
-	mux.HandleFunc("GET /", s.handleRoot)
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "API endpoint not found")
+	})
+	mux.Handle("/", webui.Handler())
 
 	var tlsCfg *tls.Config
 	if cfg.TLSEnabled() {
@@ -221,23 +225,6 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 		"readOnly": s.store.ReadOnly(),
 		"entries":  entries,
 	})
-}
-
-func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	_, _ = io.WriteString(w, `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Flixofile</title></head>
-<body>
-  <h1>Flixofile</h1>
-  <p>HTTP API and authentication are running. The Angular web UI will be attached in Step 4.</p>
-</body>
-</html>`)
 }
 
 func writeFSError(w http.ResponseWriter, err error) {
