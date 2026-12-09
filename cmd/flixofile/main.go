@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/Harsh9871/Flixofile/internal/config"
+	"github.com/Harsh9871/Flixofile/internal/fs"
 )
 
 func main() {
@@ -23,18 +24,25 @@ func main() {
 		os.Exit(1)
 	}
 
+	store, err := fs.Open(cfg.RootDir, cfg.ReadOnly)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "flixofile: %v\n", err)
+		os.Exit(1)
+	}
+	defer store.Close()
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	mode := "read-write"
-	if cfg.ReadOnly {
+	if store.ReadOnly() {
 		mode = "read-only"
 	}
 
 	fmt.Printf("Flixofile\n\n")
-	fmt.Printf("Status:    Initialized (Step 1: Config & Lifecycle)\n")
+	fmt.Printf("Status:    Initialized (Step 2: Confined Filesystem Ready)\n")
 	fmt.Printf("Address:   %s\n", cfg.URL())
-	fmt.Printf("Root:      %s\n", cfg.RootDir)
+	fmt.Printf("Root:      %s\n", store.RootDir())
 	fmt.Printf("Mode:      %s\n\n", mode)
 	fmt.Printf("Press Ctrl+C to stop Flixofile.\n")
 
