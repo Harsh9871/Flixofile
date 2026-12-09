@@ -50,6 +50,7 @@ export class BrowserComponent implements OnInit {
 
   // Upload & modal action state
   protected readonly uploading = signal<boolean>(false);
+  protected readonly dragOver = signal<boolean>(false);
   protected readonly modalAction = signal<ModalAction | null>(null);
   protected modalInput = '';
   protected readonly actionBusy = signal<boolean>(false);
@@ -61,7 +62,7 @@ export class BrowserComponent implements OnInit {
 
   protected readonly breadcrumbs = computed<BreadcrumbSegment[]>(() => {
     const raw = this.currentPath();
-    const crumbs: BreadcrumbSegment[] = [{ label: 'Root', path: '.' }];
+    const crumbs: BreadcrumbSegment[] = [{ label: 'root', path: '.' }];
     if (!raw || raw === '.') {
       return crumbs;
     }
@@ -180,6 +181,13 @@ export class BrowserComponent implements OnInit {
     }
   }
 
+  closeActiveFile(): void {
+    if (!this.confirmDiscardIfDirty()) {
+      return;
+    }
+    this.clearOpenFile();
+  }
+
   onEditorChange(nextValue: string): void {
     this.editorContent.set(nextValue);
     this.saveNotice.set(null);
@@ -228,7 +236,37 @@ export class BrowserComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const files = input.files ? Array.from(input.files) : [];
     input.value = '';
+    await this.uploadFiles(files);
+  }
 
+  onDragOver(event: DragEvent): void {
+    if (this.auth.readOnly() || this.activeSearch() !== null) {
+      return;
+    }
+    event.preventDefault();
+    this.dragOver.set(true);
+  }
+
+  onDragLeave(event: DragEvent): void {
+    const current = event.currentTarget as HTMLElement | null;
+    const related = event.relatedTarget as Node | null;
+    if (current && related && current.contains(related)) {
+      return;
+    }
+    this.dragOver.set(false);
+  }
+
+  async onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.dragOver.set(false);
+    if (this.auth.readOnly() || this.activeSearch() !== null) {
+      return;
+    }
+    const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
+    await this.uploadFiles(files);
+  }
+
+  private async uploadFiles(files: File[]): Promise<void> {
     if (files.length === 0 || this.auth.readOnly() || this.uploading()) {
       return;
     }
@@ -326,6 +364,48 @@ export class BrowserComponent implements OnInit {
     }
   }
 
+  fileBadgeKind(entry: FsEntry): 'dir' | 'image' | 'pdf' | 'code' | 'file' {
+    if (entry.isDir) {
+      return 'dir';
+    }
+    const lower = entry.name.toLowerCase();
+    const dot = lower.lastIndexOf('.');
+    const ext = dot >= 0 ? lower.slice(dot) : '';
+    if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.avif', '.svg'].includes(ext)) {
+      return 'image';
+    }
+    if (ext === '.pdf') {
+      return 'pdf';
+    }
+    if (
+      [
+        '.go',
+        '.ts',
+        '.tsx',
+        '.js',
+        '.jsx',
+        '.py',
+        '.sh',
+        '.json',
+        '.yaml',
+        '.yml',
+        '.md',
+        '.html',
+        '.css',
+        '.sql',
+        '.toml',
+        '.ini',
+        '.conf',
+        '.env',
+      ].includes(ext) ||
+      lower === 'dockerfile' ||
+      lower === 'makefile'
+    ) {
+      return 'code';
+    }
+    return 'file';
+  }
+
   downloadUrl(path: string): string {
     return this.fs.downloadUrl(path);
   }
@@ -344,6 +424,14 @@ export class BrowserComponent implements OnInit {
 
   refresh(): void {
     void this.reloadCurrentView();
+  }
+
+  dismissError(): void {
+    this.errorMessage.set(null);
+  }
+
+  dismissStatus(): void {
+    this.statusMessage.set(null);
   }
 
   formatSize(bytes: number, isDir: boolean): string {

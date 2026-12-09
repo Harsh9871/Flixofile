@@ -1,15 +1,24 @@
-<div class="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-  <div class="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-    <div class="mb-6">
-      <h1 class="text-xl font-semibold tracking-tight text-slate-900">Flixofile</h1>
-      <p class="mt-1 text-sm text-slate-500">
-        Sign in with the temporary credentials displayed in your server terminal.
-      </p>
+<div class="flex min-h-screen items-center justify-center bg-[#0B0D12] px-4 text-zinc-100">
+  <div class="w-full max-w-sm rounded-xl border border-zinc-800/90 bg-[#121620] p-7 shadow-2xl shadow-black/50">
+    <div class="mb-6 flex items-center gap-3">
+      <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-500/25 bg-cyan-500/10 text-cyan-400">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight text-zinc-100">Flixofile</h1>
+        <p class="text-xs text-zinc-400">Self-hosted server file manager</p>
+      </div>
     </div>
+
+    <p class="mb-5 text-xs leading-relaxed text-zinc-400">
+      Enter the rotating temporary credentials printed in your server terminal.
+    </p>
 
     <form (ngSubmit)="onSubmit()" class="space-y-4">
       <div>
-        <label for="username" class="block text-sm font-medium text-slate-700">Username</label>
+        <label for="username" class="block text-xs font-medium text-zinc-300">Username</label>
         <input
           id="username"
           name="username"
@@ -17,13 +26,13 @@
           autocomplete="username"
           required
           [(ngModel)]="username"
-          class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none"
+          class="mt-1.5 block w-full rounded-lg border border-zinc-700/80 bg-[#0B0D12] px-3 py-2 font-mono text-sm text-zinc-100 placeholder-zinc-600 transition focus:border-cyan-500/70 focus:outline-none focus:ring-1 focus:ring-cyan-500/40"
           placeholder="flix-xxxxxx"
         />
       </div>
 
       <div>
-        <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
+        <label for="password" class="block text-xs font-medium text-zinc-300">Password</label>
         <input
           id="password"
           name="password"
@@ -31,13 +40,13 @@
           autocomplete="current-password"
           required
           [(ngModel)]="password"
-          class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none"
-          placeholder="Enter terminal password"
+          class="mt-1.5 block w-full rounded-lg border border-zinc-700/80 bg-[#0B0D12] px-3 py-2 font-mono text-sm text-zinc-100 placeholder-zinc-600 transition focus:border-cyan-500/70 focus:outline-none focus:ring-1 focus:ring-cyan-500/40"
+          placeholder="••••••••••••"
         />
       </div>
 
       @if (errorMessage(); as msg) {
-        <div class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
           {{ msg }}
         </div>
       }
@@ -45,7 +54,7 @@
       <button
         type="submit"
         [disabled]="submitting()"
-        class="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        class="w-full rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
       >
         @if (submitting()) {
           Signing in...

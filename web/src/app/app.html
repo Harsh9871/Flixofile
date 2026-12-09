@@ -1,7 +1,8 @@
 @switch (auth.status()) {
   @case ('loading') {
-    <div class="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
-      Connecting to Flixofile...
+    <div class="flex min-h-screen items-center justify-center gap-2.5 bg-[#0B0D12] text-xs text-zinc-400">
+      <span class="h-2 w-2 animate-pulse rounded-full bg-cyan-400"></span>
+      <span>Connecting to Flixofile...</span>
     </div>
   }
   @case ('authenticated') {

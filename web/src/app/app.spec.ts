@@ -89,7 +89,7 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const row = (fixture.nativeElement as HTMLElement).querySelector('tbody tr') as HTMLElement;
+    const row = (fixture.nativeElement as HTMLElement).querySelector('aside ul li') as HTMLElement;
     row.click();
     fixture.detectChanges();
 
@@ -138,7 +138,7 @@ describe('App', () => {
     fixture.detectChanges();
 
     const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
-    const deleteRowBtn = buttons.find((b) => b.textContent?.trim() === 'Delete');
+    const deleteRowBtn = buttons.find((b) => b.getAttribute('aria-label') === 'Delete');
     expect(deleteRowBtn).toBeTruthy();
     deleteRowBtn!.click();
     fixture.detectChanges();
@@ -149,8 +149,9 @@ describe('App', () => {
 
     const confirmBtn = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).filter((b) => b.textContent?.trim() === 'Delete')[1];
-    confirmBtn.click();
+    ).find((b) => b.textContent?.trim() === 'Delete');
+    expect(confirmBtn).toBeTruthy();
+    confirmBtn!.click();
     fixture.detectChanges();
 
     const delReq = httpTesting.expectOne('/api/fs/delete?path=old.txt');
