@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -269,6 +271,131 @@ func TestGetAndSaveTextFileWithContentDetection(t *testing.T) {
 	}
 	if string(updated) != "FROM alpine:3.21\n" {
 		t.Errorf("saved content = %q, want updated Dockerfile", string(updated))
+	}
+}
+
+func TestCreateRenameSearchDeleteUploadDownloadAndPreview(t *testing.T) {
+	srv, creds, rootDir := newTestServer(t)
+	srv.cfg.MaxUploadBytes = 32 // small upload cap for testing 413
+
+	cookie, csrfToken, _ := doJSONLogin(t, srv.Handler(), creds, false)
+
+	// 1. Create folder + file.
+	mkdirReq := httptest.NewRequest(http.MethodPost, "/api/fs/create", strings.NewReader(`{"path":"assets","isDir":true}`))
+	mkdirReq.AddCookie(cookie)
+	mkdirReq.Header.Set("X-CSRF-Token", csrfToken)
+	mkdirRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(mkdirRec, mkdirReq)
+	if mkdirRec.Code != http.StatusCreated {
+		t.Fatalf("create dir status = %d: %s", mkdirRec.Code, mkdirRec.Body.String())
+	}
+
+	mkfileReq := httptest.NewRequest(http.MethodPost, "/api/fs/create", strings.NewReader(`{"path":"assets/note.txt","isDir":false}`))
+	mkfileReq.AddCookie(cookie)
+	mkfileReq.Header.Set("X-CSRF-Token", csrfToken)
+	mkfileRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(mkfileRec, mkfileReq)
+	if mkfileRec.Code != http.StatusCreated {
+		t.Fatalf("create file status = %d: %s", mkfileRec.Code, mkfileRec.Body.String())
+	}
+
+	// 2. Rename file.
+	renReq := httptest.NewRequest(http.MethodPost, "/api/fs/rename", strings.NewReader(`{"oldPath":"assets/note.txt","newPath":"assets/todo.txt"}`))
+	renReq.AddCookie(cookie)
+	renReq.Header.Set("X-CSRF-Token", csrfToken)
+	renRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(renRec, renReq)
+	if renRec.Code != http.StatusOK {
+		t.Fatalf("rename status = %d: %s", renRec.Code, renRec.Body.String())
+	}
+
+	// 3. Search finds renamed file.
+	searchReq := httptest.NewRequest(http.MethodGet, "/api/fs/search?q=todo", nil)
+	searchReq.AddCookie(cookie)
+	searchRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(searchRec, searchReq)
+	if searchRec.Code != http.StatusOK || !strings.Contains(searchRec.Body.String(), "assets/todo.txt") {
+		t.Fatalf("unexpected search response: status=%d body=%s", searchRec.Code, searchRec.Body.String())
+	}
+
+	// 4. Upload valid PNG file and reject oversized upload.
+	pngData := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0x00, 0x00, 0x00, '\r', 'I', 'H', 'D', 'R'}
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := mw.CreateFormFile("files", "logo.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = part.Write(pngData)
+	_ = mw.Close()
+
+	upReq := httptest.NewRequest(http.MethodPost, "/api/fs/upload?dir=assets", &body)
+	upReq.AddCookie(cookie)
+	upReq.Header.Set("X-CSRF-Token", csrfToken)
+	upReq.Header.Set("Content-Type", mw.FormDataContentType())
+	upRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(upRec, upReq)
+	if upRec.Code != http.StatusCreated {
+		t.Fatalf("upload status = %d: %s", upRec.Code, upRec.Body.String())
+	}
+
+	// Oversized upload (> 32 bytes) must return 413.
+	var bigBody bytes.Buffer
+	bmw := multipart.NewWriter(&bigBody)
+	bpart, _ := bmw.CreateFormFile("files", "big.txt")
+	_, _ = bpart.Write(bytes.Repeat([]byte("x"), 64))
+	_ = bmw.Close()
+
+	bigReq := httptest.NewRequest(http.MethodPost, "/api/fs/upload?dir=assets", &bigBody)
+	bigReq.AddCookie(cookie)
+	bigReq.Header.Set("X-CSRF-Token", csrfToken)
+	bigReq.Header.Set("Content-Type", bmw.FormDataContentType())
+	bigRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(bigRec, bigReq)
+	if bigRec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized upload status = %d, want 413", bigRec.Code)
+	}
+
+	// 5. Raw preview allows PNG inline, blocks HTML inline (415) to prevent XSS.
+	rawPNG := httptest.NewRequest(http.MethodGet, "/api/fs/raw?path=assets/logo.png", nil)
+	rawPNG.AddCookie(cookie)
+	rawPNGRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rawPNGRec, rawPNG)
+	if rawPNGRec.Code != http.StatusOK || !strings.HasPrefix(rawPNGRec.Header().Get("Content-Type"), "image/png") {
+		t.Fatalf("raw PNG preview failed: status=%d ct=%q", rawPNGRec.Code, rawPNGRec.Header().Get("Content-Type"))
+	}
+
+	if err := os.WriteFile(filepath.Join(rootDir, "assets/xss.html"), []byte("<script>alert(1)</script>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rawHTML := httptest.NewRequest(http.MethodGet, "/api/fs/raw?path=assets/xss.html", nil)
+	rawHTML.AddCookie(cookie)
+	rawHTMLRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rawHTMLRec, rawHTML)
+	if rawHTMLRec.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("raw HTML preview status = %d, want 415", rawHTMLRec.Code)
+	}
+
+	// 6. Download forces attachment disposition.
+	dlReq := httptest.NewRequest(http.MethodGet, "/api/fs/download?path=assets/xss.html", nil)
+	dlReq.AddCookie(cookie)
+	dlRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(dlRec, dlReq)
+	if dlRec.Code != http.StatusOK || !strings.Contains(dlRec.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("download failed: status=%d cd=%q", dlRec.Code, dlRec.Header().Get("Content-Disposition"))
+	}
+
+	// 7. Delete removes the file.
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/fs/delete?path=assets/todo.txt", nil)
+	delReq.AddCookie(cookie)
+	delReq.Header.Set("X-CSRF-Token", csrfToken)
+	delRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusOK {
+		t.Fatalf("delete status = %d: %s", delRec.Code, delRec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(rootDir, "assets/todo.txt")); !os.IsNotExist(err) {
+		t.Errorf("expected todo.txt to be deleted")
 	}
 }
 

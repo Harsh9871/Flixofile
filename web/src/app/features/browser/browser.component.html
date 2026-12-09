@@ -1,6 +1,6 @@
 <div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
   <header class="border-b border-slate-200 bg-white">
-    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
       <div class="flex items-center gap-3">
         <span class="text-base font-semibold tracking-tight text-slate-900">Flixofile</span>
         @if (auth.readOnly()) {
@@ -14,7 +14,32 @@
         }
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <form (ngSubmit)="runSearch()" class="flex items-center gap-1">
+          <input
+            type="search"
+            name="searchQuery"
+            [(ngModel)]="searchQuery"
+            placeholder="Search files & folders..."
+            class="w-44 rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none sm:w-56"
+          />
+          <button
+            type="submit"
+            class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Search
+          </button>
+          @if (activeSearch() !== null) {
+            <button
+              type="button"
+              (click)="clearSearch()"
+              class="rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+            >
+              Clear
+            </button>
+          }
+        </form>
+
         <button
           type="button"
           (click)="refresh()"
@@ -34,44 +59,88 @@
   </header>
 
   <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6">
-    <!-- Breadcrumb Bar -->
-    <nav
-      aria-label="Breadcrumb"
-      class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
-    >
-      <div class="flex flex-wrap items-center gap-1 text-sm">
-        @for (crumb of breadcrumbs(); track crumb.path; let last = $last) {
-          @if (!$first) {
-            <span class="text-slate-400">/</span>
+    <!-- Breadcrumb + Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1 text-sm">
+        @if (activeSearch(); as q) {
+          <span class="px-1.5 py-0.5 text-xs font-medium text-slate-600">
+            Search results for "<span class="font-semibold text-slate-900">{{ q }}</span>"
+          </span>
+        } @else {
+          @for (crumb of breadcrumbs(); track crumb.path; let last = $last) {
+            @if (!$first) {
+              <span class="text-slate-400">/</span>
+            }
+            <button
+              type="button"
+              (click)="loadDirectory(crumb.path)"
+              [class]="
+                last
+                  ? 'rounded px-1.5 py-0.5 font-medium text-slate-900'
+                  : 'rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              "
+            >
+              {{ crumb.label }}
+            </button>
           }
+        }
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-2">
+        @if (canGoUp() && activeSearch() === null) {
           <button
             type="button"
-            (click)="loadDirectory(crumb.path)"
-            [class]="
-              last
-                ? 'rounded px-1.5 py-0.5 font-medium text-slate-900'
-                : 'rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            "
+            (click)="goUp()"
+            class="rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
           >
-            {{ crumb.label }}
+            Up
           </button>
         }
-      </div>
 
-      @if (canGoUp()) {
-        <button
-          type="button"
-          (click)="goUp()"
-          class="rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-        >
-          Up
-        </button>
-      }
-    </nav>
+        @if (!auth.readOnly() && activeSearch() === null) {
+          <button
+            type="button"
+            (click)="openCreateModal(false)"
+            class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            New File
+          </button>
+          <button
+            type="button"
+            (click)="openCreateModal(true)"
+            class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            New Folder
+          </button>
+          <label
+            class="cursor-pointer rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800"
+          >
+            @if (uploading()) {
+              Uploading...
+            } @else {
+              Upload
+            }
+            <input
+              type="file"
+              multiple
+              class="hidden"
+              [disabled]="uploading()"
+              (change)="onFilesSelected($event)"
+            />
+          </label>
+        }
+      </div>
+    </div>
 
     @if (errorMessage(); as err) {
-      <div class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      <div class="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
         {{ err }}
+      </div>
+    }
+
+    @if (statusMessage(); as msg) {
+      <div class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+        {{ msg }}
       </div>
     }
 
@@ -85,17 +154,23 @@
         </div>
 
         @if (loading()) {
-          <div class="px-4 py-12 text-center text-sm text-slate-500">Loading directory...</div>
+          <div class="px-4 py-12 text-center text-sm text-slate-500">Loading...</div>
         } @else if (entries().length === 0) {
-          <div class="px-4 py-12 text-center text-sm text-slate-500">This directory is empty.</div>
+          <div class="px-4 py-12 text-center text-sm text-slate-500">
+            @if (activeSearch() !== null) {
+              No matching files or folders found.
+            } @else {
+              This directory is empty.
+            }
+          </div>
         } @else {
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead class="border-b border-slate-100 bg-slate-50 text-xs font-medium text-slate-500">
                 <tr>
                   <th class="px-4 py-2">Name</th>
-                  <th class="px-4 py-2">Size</th>
-                  <th class="hidden px-4 py-2 sm:table-cell">Modified</th>
+                  <th class="px-3 py-2">Size</th>
+                  <th class="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -109,24 +184,57 @@
                     "
                   >
                     <td class="px-4 py-2.5 font-medium text-slate-900">
-                      <span class="inline-flex items-center gap-2">
+                      <div class="flex items-center gap-2 min-w-0">
                         @if (entry.isDir) {
-                          <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                          <span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
                             DIR
                           </span>
                         } @else {
-                          <span class="rounded bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
+                          <span class="shrink-0 rounded bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
                             FILE
                           </span>
                         }
-                        <span class="truncate">{{ entry.name }}</span>
-                      </span>
+                        <div class="min-w-0">
+                          <div class="truncate">{{ entry.name }}</div>
+                          @if (activeSearch() !== null) {
+                            <div class="truncate font-mono text-[11px] font-normal text-slate-400">
+                              {{ entry.path }}
+                            </div>
+                          }
+                        </div>
+                      </div>
                     </td>
-                    <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">
+                    <td class="px-3 py-2.5 whitespace-nowrap text-xs text-slate-600">
                       {{ formatSize(entry.size, entry.isDir) }}
                     </td>
-                    <td class="hidden px-4 py-2.5 whitespace-nowrap text-slate-500 sm:table-cell">
-                      {{ formatDate(entry.modTime) }}
+                    <td class="px-3 py-2.5 whitespace-nowrap text-right text-xs">
+                      <div class="inline-flex items-center gap-1.5">
+                        @if (!entry.isDir) {
+                          <a
+                            [href]="downloadUrl(entry.path)"
+                            (click)="$event.stopPropagation()"
+                            class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                          >
+                            Download
+                          </a>
+                        }
+                        @if (!auth.readOnly()) {
+                          <button
+                            type="button"
+                            (click)="openRenameModal(entry, $event)"
+                            class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                          >
+                            Rename
+                          </button>
+                          <button
+                            type="button"
+                            (click)="openDeleteModal(entry, $event)"
+                            class="rounded px-1.5 py-0.5 text-red-600 hover:bg-red-50 hover:text-red-800"
+                          >
+                            Delete
+                          </button>
+                        }
+                      </div>
                     </td>
                   </tr>
                 }
@@ -163,8 +271,14 @@
           </div>
 
           @if (activeFile(); as file) {
-            @if (file.kind === 'text' && file.editable) {
-              <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2">
+              <a
+                [href]="downloadUrl(file.path)"
+                class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Download
+              </a>
+              @if (file.kind === 'text' && file.editable) {
                 @if (isDirty()) {
                   <button
                     type="button"
@@ -186,8 +300,8 @@
                     Save
                   }
                 </button>
-              </div>
-            }
+              }
+            </div>
           }
         </div>
 
@@ -206,28 +320,136 @@
                 (saveRequested)="saveActiveFile()"
               />
             </div>
+          } @else if (file.kind === 'image') {
+            <div class="flex flex-1 flex-col items-center justify-center gap-3 bg-slate-50 p-6">
+              <img
+                [src]="rawUrl(file.path)"
+                [alt]="file.name"
+                class="max-h-[520px] max-w-full rounded border border-slate-200 bg-white object-contain"
+              />
+              <div class="text-xs text-slate-500">
+                {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
+              </div>
+            </div>
+          } @else if (file.kind === 'pdf') {
+            <div class="flex flex-1 flex-col">
+              @if (pdfSafeUrl(); as pdfUrl) {
+                <iframe [src]="pdfUrl" [title]="file.name" class="h-[540px] w-full flex-1 border-0"></iframe>
+              }
+            </div>
           } @else {
-            <div class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+            <div class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
               <div class="text-sm font-medium text-slate-800">{{ file.name }}</div>
               <div class="text-xs text-slate-500">
-                Detected type: <span class="font-mono">{{ file.kind }}</span> ({{ file.mimeType }}) &bull;
-                {{ formatSize(file.size, false) }}
+                {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
               </div>
-              <p class="mt-2 max-w-md text-xs text-slate-500">
+              <p class="max-w-md text-xs text-slate-500">
                 @if (file.tooLargeForEditor) {
-                  This file exceeds the 5 MB inline editor limit. Download support will be added in Step 6.
+                  This file exceeds the 5 MB inline editor limit. Download it to view or edit locally.
                 } @else {
-                  Image/PDF previews and binary downloads will be added in Step 6.
+                  Binary files cannot be edited in the browser. Download the file instead.
                 }
               </p>
+              <a
+                [href]="downloadUrl(file.path)"
+                class="rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
+              >
+                Download File
+              </a>
             </div>
           }
         } @else {
           <div class="flex flex-1 items-center justify-center p-12 text-center text-sm text-slate-500">
-            Select a file to preview or edit.
+            Select a file to preview, edit, or download.
           </div>
         }
       </section>
     </div>
   </main>
+
+  <!-- Create / Rename / Delete Confirmation Modal -->
+  @if (modalAction(); as action) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
+      <div class="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-5 shadow-lg">
+        @if (action.kind === 'delete') {
+          <h3 class="text-base font-semibold text-slate-900">Confirm deletion</h3>
+          <p class="mt-2 text-sm text-slate-600">
+            Delete
+            <span class="font-mono font-medium text-slate-900">{{ action.entry.name }}</span>
+            @if (action.entry.isDir) {
+              and all of its contents
+            }
+            ? This cannot be undone.
+          </p>
+          <div class="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              (click)="closeModal()"
+              [disabled]="actionBusy()"
+              class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              (click)="confirmModalAction()"
+              [disabled]="actionBusy()"
+              class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
+            >
+              @if (actionBusy()) {
+                Deleting...
+              } @else {
+                Delete
+              }
+            </button>
+          </div>
+        } @else {
+          <h3 class="text-base font-semibold text-slate-900">
+            @switch (action.kind) {
+              @case ('new-file') {
+                New file
+              }
+              @case ('new-folder') {
+                New folder
+              }
+              @case ('rename') {
+                Rename "{{ action.entry.name }}"
+              }
+            }
+          </h3>
+          <form (ngSubmit)="confirmModalAction()" class="mt-3 space-y-4">
+            <input
+              type="text"
+              name="modalInput"
+              [(ngModel)]="modalInput"
+              required
+              class="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              placeholder="Enter name"
+            />
+            <div class="flex justify-end gap-2">
+              <button
+                type="button"
+                (click)="closeModal()"
+                [disabled]="actionBusy()"
+                class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                [disabled]="actionBusy()"
+                class="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+              >
+                @if (actionBusy()) {
+                  Working...
+                } @else {
+                  Confirm
+                }
+              </button>
+            </div>
+          </form>
+        }
+      </div>
+    </div>
+  }
 </div>

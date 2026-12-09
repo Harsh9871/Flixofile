@@ -19,6 +19,19 @@ export interface ListResponse {
   entries: FsEntry[];
 }
 
+export interface SearchResponse {
+  query: string;
+  entries: FsEntry[];
+}
+
+export interface EntryResponse {
+  entry: FsEntry;
+}
+
+export interface UploadResponse {
+  uploaded: FsEntry[];
+}
+
 export type FileKind = 'text' | 'image' | 'pdf' | 'binary';
 
 export interface FileContentResponse {

@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { FsService } from '../../core/fs.service';
@@ -11,27 +13,46 @@ export interface BreadcrumbSegment {
   path: string;
 }
 
+type ModalAction =
+  | { kind: 'new-file' }
+  | { kind: 'new-folder' }
+  | { kind: 'rename'; entry: FsEntry }
+  | { kind: 'delete'; entry: FsEntry };
+
 @Component({
   selector: 'app-browser',
-  imports: [MonacoEditorComponent],
+  imports: [FormsModule, MonacoEditorComponent],
   templateUrl: './browser.component.html',
 })
 export class BrowserComponent implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly fs = inject(FsService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly currentPath = signal<string>('.');
   protected readonly entries = signal<FsEntry[]>([]);
   protected readonly selectedEntry = signal<FsEntry | null>(null);
   protected readonly loading = signal<boolean>(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly statusMessage = signal<string | null>(null);
 
+  // Search state
+  protected searchQuery = '';
+  protected readonly activeSearch = signal<string | null>(null);
+
+  // Editor & preview state
   protected readonly fileLoading = signal<boolean>(false);
   protected readonly activeFile = signal<FileContentResponse | null>(null);
   protected readonly editorContent = signal<string>('');
   protected readonly savedContent = signal<string>('');
   protected readonly saving = signal<boolean>(false);
   protected readonly saveNotice = signal<string | null>(null);
+
+  // Upload & modal action state
+  protected readonly uploading = signal<boolean>(false);
+  protected readonly modalAction = signal<ModalAction | null>(null);
+  protected modalInput = '';
+  protected readonly actionBusy = signal<boolean>(false);
 
   protected readonly isDirty = computed(() => {
     const file = this.activeFile();
@@ -56,6 +77,14 @@ export class BrowserComponent implements OnInit {
 
   protected readonly canGoUp = computed(() => this.currentPath() !== '.');
 
+  protected readonly pdfSafeUrl = computed<SafeResourceUrl | null>(() => {
+    const file = this.activeFile();
+    if (!file || file.kind !== 'pdf') {
+      return null;
+    }
+    return this.sanitizer.bypassSecurityTrustResourceUrl(this.fs.rawUrl(file.path));
+  });
+
   ngOnInit(): void {
     void this.loadDirectory('.');
   }
@@ -67,6 +96,9 @@ export class BrowserComponent implements OnInit {
 
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.statusMessage.set(null);
+    this.activeSearch.set(null);
+    this.searchQuery = '';
 
     try {
       const res = await firstValueFrom(this.fs.list(path));
@@ -77,6 +109,39 @@ export class BrowserComponent implements OnInit {
       this.errorMessage.set(this.describeError(err, 'Failed to load directory contents.'));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  async runSearch(): Promise<void> {
+    const q = this.searchQuery.trim();
+    if (!q) {
+      await this.clearSearch();
+      return;
+    }
+    if (!this.confirmDiscardIfDirty()) {
+      return;
+    }
+
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    this.statusMessage.set(null);
+
+    try {
+      const res = await firstValueFrom(this.fs.search(q));
+      this.activeSearch.set(res.query);
+      this.entries.set(res.entries ?? []);
+      this.clearOpenFile();
+    } catch (err: unknown) {
+      this.errorMessage.set(this.describeError(err, 'Search failed.'));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async clearSearch(): Promise<void> {
+    this.searchQuery = '';
+    if (this.activeSearch() !== null) {
+      await this.loadDirectory(this.currentPath());
     }
   }
 
@@ -159,18 +224,126 @@ export class BrowserComponent implements OnInit {
     }
   }
 
+  async onFilesSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const files = input.files ? Array.from(input.files) : [];
+    input.value = '';
+
+    if (files.length === 0 || this.auth.readOnly() || this.uploading()) {
+      return;
+    }
+
+    this.uploading.set(true);
+    this.errorMessage.set(null);
+    this.statusMessage.set(null);
+
+    try {
+      const res = await firstValueFrom(this.fs.upload(this.currentPath(), files));
+      this.statusMessage.set(`Uploaded ${res.uploaded.length} file(s).`);
+      await this.reloadCurrentView();
+    } catch (err: unknown) {
+      this.errorMessage.set(this.describeError(err, 'File upload failed.'));
+    } finally {
+      this.uploading.set(false);
+    }
+  }
+
+  openCreateModal(isDir: boolean): void {
+    this.modalInput = '';
+    this.modalAction.set({ kind: isDir ? 'new-folder' : 'new-file' });
+  }
+
+  openRenameModal(entry: FsEntry, event: Event): void {
+    event.stopPropagation();
+    this.modalInput = entry.name;
+    this.modalAction.set({ kind: 'rename', entry });
+  }
+
+  openDeleteModal(entry: FsEntry, event: Event): void {
+    event.stopPropagation();
+    this.modalAction.set({ kind: 'delete', entry });
+  }
+
+  closeModal(): void {
+    if (this.actionBusy()) {
+      return;
+    }
+    this.modalAction.set(null);
+    this.modalInput = '';
+  }
+
+  async confirmModalAction(): Promise<void> {
+    const action = this.modalAction();
+    if (!action || this.actionBusy()) {
+      return;
+    }
+
+    this.actionBusy.set(true);
+    this.errorMessage.set(null);
+    this.statusMessage.set(null);
+
+    try {
+      if (action.kind === 'new-file' || action.kind === 'new-folder') {
+        const name = this.modalInput.trim();
+        if (!name || name.includes('/') || name.includes('\\')) {
+          this.errorMessage.set('Enter a valid name without path separators.');
+          return;
+        }
+        const target = this.joinInCurrentDir(name);
+        const res = await firstValueFrom(this.fs.create(target, action.kind === 'new-folder'));
+        this.modalAction.set(null);
+        await this.reloadCurrentView();
+        if (!res.entry.isDir) {
+          await this.openFile(res.entry);
+        }
+      } else if (action.kind === 'rename') {
+        const nextName = this.modalInput.trim();
+        if (!nextName || nextName.includes('/') || nextName.includes('\\')) {
+          this.errorMessage.set('Enter a valid name without path separators.');
+          return;
+        }
+        const parent = this.parentDirOf(action.entry.path);
+        const newPath = parent === '.' ? nextName : `${parent}/${nextName}`;
+        await firstValueFrom(this.fs.rename(action.entry.path, newPath));
+        if (this.selectedEntry()?.path === action.entry.path) {
+          this.clearOpenFile();
+        }
+        this.modalAction.set(null);
+        await this.reloadCurrentView();
+      } else if (action.kind === 'delete') {
+        await firstValueFrom(this.fs.delete(action.entry.path));
+        if (this.selectedEntry()?.path === action.entry.path) {
+          this.clearOpenFile();
+        }
+        this.modalAction.set(null);
+        this.statusMessage.set(`Deleted "${action.entry.name}".`);
+        await this.reloadCurrentView();
+      }
+    } catch (err: unknown) {
+      this.errorMessage.set(this.describeError(err, 'Operation failed.'));
+    } finally {
+      this.actionBusy.set(false);
+    }
+  }
+
+  downloadUrl(path: string): string {
+    return this.fs.downloadUrl(path);
+  }
+
+  rawUrl(path: string): string {
+    return this.fs.rawUrl(path);
+  }
+
   goUp(): void {
     const path = this.currentPath();
     if (!path || path === '.') {
       return;
     }
-    const idx = path.lastIndexOf('/');
-    const parent = idx === -1 ? '.' : path.slice(0, idx);
-    void this.loadDirectory(parent);
+    void this.loadDirectory(this.parentDirOf(path));
   }
 
   refresh(): void {
-    void this.loadDirectory(this.currentPath());
+    void this.reloadCurrentView();
   }
 
   formatSize(bytes: number, isDir: boolean): string {
@@ -196,6 +369,28 @@ export class BrowserComponent implements OnInit {
       return iso;
     }
     return parsed.toLocaleString();
+  }
+
+  private async reloadCurrentView(): Promise<void> {
+    const q = this.activeSearch();
+    if (q !== null) {
+      const res = await firstValueFrom(this.fs.search(q));
+      this.entries.set(res.entries ?? []);
+      return;
+    }
+    const res = await firstValueFrom(this.fs.list(this.currentPath()));
+    this.currentPath.set(res.path || '.');
+    this.entries.set(res.entries ?? []);
+  }
+
+  private joinInCurrentDir(name: string): string {
+    const dir = this.currentPath();
+    return !dir || dir === '.' ? name : `${dir}/${name}`;
+  }
+
+  private parentDirOf(relPath: string): string {
+    const idx = relPath.lastIndexOf('/');
+    return idx === -1 ? '.' : relPath.slice(0, idx);
   }
 
   private clearOpenFile(): void {
