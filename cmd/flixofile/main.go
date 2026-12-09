@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"sync"
@@ -74,13 +75,46 @@ func printBanner(cfg config.Config, readOnly bool, creds auth.Credentials) {
 
 	fmt.Printf("Flixofile\n\n")
 	fmt.Printf("Server:    Running\n")
+	fmt.Printf("Access:    %s\n", cfg.Mode)
 	fmt.Printf("Address:   %s\n", cfg.URL())
+	if cfg.Mode == config.ModeLAN {
+		for _, ip := range localLANIPs() {
+			scheme := "http"
+			if cfg.TLSEnabled() {
+				scheme = "https"
+			}
+			fmt.Printf("LAN URL:   %s://%s:%d\n", scheme, ip, cfg.Port)
+		}
+	}
 	fmt.Printf("Root:      %s\n", cfg.RootDir)
 	fmt.Printf("Mode:      %s\n\n", mode)
+	if cfg.Mode == config.ModeLAN && !cfg.TLSEnabled() {
+		fmt.Printf("Notice:    LAN mode is active over HTTP (private network clients only).\n\n")
+	} else if cfg.Mode == config.ModePublic {
+		fmt.Printf("Notice:    Public HTTPS mode acknowledged by user.\n\n")
+	}
 	fmt.Printf("Username:  %s\n", creds.Username)
 	fmt.Printf("Password:  %s\n\n", creds.Password)
 	fmt.Printf("Credentials rotate every %s.\n\n", cfg.RotationInterval)
 	fmt.Printf("Press Ctrl+C to stop Flixofile.\n")
+}
+
+func localLANIPs() []string {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil
+	}
+	var ips []string
+	for _, addr := range addrs {
+		ipNet, ok := addr.(*net.IPNet)
+		if !ok || ipNet.IP.IsLoopback() {
+			continue
+		}
+		if v4 := ipNet.IP.To4(); v4 != nil {
+			ips = append(ips, v4.String())
+		}
+	}
+	return ips
 }
 
 func rotateCredentialsLoop(ctx context.Context, authMgr *auth.Manager, interval time.Duration) {
