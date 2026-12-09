@@ -64,7 +64,7 @@ make build
 Install globally:
 
 ```bash
-sudo make install
+make build && sudo make install
 # Or without sudo into ~/.local/bin:
 install -d ~/.local/bin && install -m 0755 flixofile ~/.local/bin/flixofile
 ```
