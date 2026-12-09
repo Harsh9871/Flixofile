@@ -1,0 +1,13 @@
+@switch (auth.status()) {
+  @case ('loading') {
+    <div class="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+      Connecting to Flixofile...
+    </div>
+  }
+  @case ('authenticated') {
+    <app-browser />
+  }
+  @default {
+    <app-login />
+  }
+}
