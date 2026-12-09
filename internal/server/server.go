@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -53,9 +54,17 @@ func New(cfg config.Config, store *fs.Store, authManager *auth.Manager) *Server 
 	mux.HandleFunc("POST /api/fs/upload", s.requireAuth(s.handleUpload))
 	mux.HandleFunc("GET /", s.handleRoot)
 
+	var tlsCfg *tls.Config
+	if cfg.TLSEnabled() {
+		tlsCfg = &tls.Config{
+			MinVersion: tls.VersionTLS12,
+		}
+	}
+
 	s.httpServer = &http.Server{
 		Addr:              cfg.Address(),
-		Handler:           withSecurityHeaders(mux),
+		Handler:           s.withSecurityHeaders(s.withAccessPolicy(mux)),
+		TLSConfig:         tlsCfg,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    64 << 10,
@@ -79,9 +88,14 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		err := s.httpServer.Serve(ln)
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
+		var serveErr error
+		if s.cfg.TLSEnabled() {
+			serveErr = s.httpServer.ServeTLS(ln, s.cfg.TLSCert, s.cfg.TLSKey)
+		} else {
+			serveErr = s.httpServer.Serve(ln)
+		}
+		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			errCh <- serveErr
 			return
 		}
 		errCh <- nil
@@ -143,7 +157,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		Expires:  sess.ExpiresAt,
 		HttpOnly: true,
-		Secure:   r.TLS != nil,
+		Secure:   r.TLS != nil || s.cfg.TLSEnabled(),
 		SameSite: http.SameSiteStrictMode,
 	})
 
@@ -166,7 +180,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   r.TLS != nil,
+		Secure:   r.TLS != nil || s.cfg.TLSEnabled(),
 		SameSite: http.SameSiteStrictMode,
 	})
 
