@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
@@ -28,6 +28,7 @@ export class BrowserComponent implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly fs = inject(FsService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
   protected readonly currentPath = signal<string>('.');
   protected readonly entries = signal<FsEntry[]>([]);
@@ -88,6 +89,35 @@ export class BrowserComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadDirectory('.');
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onGlobalKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.focusSearch();
+      return;
+    }
+    if (event.key === '/' && !this.isTypingTarget(event.target)) {
+      event.preventDefault();
+      this.focusSearch();
+    }
+  }
+
+  private focusSearch(): void {
+    const el = this.searchInput()?.nativeElement;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }
+
+  private isTypingTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) {
+      return false;
+    }
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
   }
 
   async loadDirectory(path: string): Promise<void> {
