@@ -4,7 +4,7 @@
     <div class="flex items-center gap-2.5">
       <a
         href="#"
-        (click)="$event.preventDefault(); loadDirectory('.')"
+        (click)="$event.preventDefault(); loadDirectory('.', true)"
         class="inline-flex items-baseline gap-1 font-mono text-sm font-semibold tracking-tight text-zinc-100 hover:text-white"
       >
         <span class="text-cyan-400">//</span><span>flixofile</span>
@@ -60,7 +60,7 @@
       <button
         type="button"
         (click)="refresh()"
-        title="Refresh directory"
+        title="Refresh workspace"
         aria-label="Refresh"
         class="inline-flex items-center gap-1.5 rounded px-2 py-1 text-zinc-400 transition hover:bg-zinc-800/60 hover:text-zinc-100"
       >
@@ -98,26 +98,26 @@
 
   <!-- Full-Viewport Split Workbench -->
   <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
-    <!-- Left File Explorer Sidebar -->
+    <!-- Left VS Code-Style Explorer Tree -->
     <aside
       (dragover)="onDragOver($event)"
       (dragleave)="onDragLeave($event)"
       (drop)="onDrop($event)"
-      class="relative flex h-72 shrink-0 flex-col border-b border-zinc-800/90 bg-[#10131B] lg:h-full lg:w-[400px] lg:border-r lg:border-b-0 xl:w-[430px]"
+      class="relative flex h-72 shrink-0 flex-col border-b border-zinc-800/90 bg-[#10131B] lg:h-full lg:w-[340px] lg:border-r lg:border-b-0 xl:w-[370px]"
     >
       @if (dragOver()) {
         <div class="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-cyan-400/70 bg-cyan-950/60 backdrop-blur-xs">
           <div class="text-center">
             <div class="text-sm font-semibold text-cyan-200">Drop files to upload</div>
-            <div class="mt-0.5 text-xs text-cyan-300/80">Saves into {{ currentPath() }}</div>
+            <div class="mt-0.5 text-xs text-cyan-300/80">Into {{ targetDir() }}</div>
           </div>
         </div>
       }
 
-      <!-- Explorer Breadcrumb + Actions Bar -->
-      <div class="flex flex-col gap-2 border-b border-zinc-800/90 px-3 py-2.5">
+      <!-- Explorer Header & Target Directory Actions -->
+      <div class="flex flex-col gap-2 border-b border-zinc-800/80 px-3 py-2">
         <div class="flex items-center justify-between gap-2">
-          <nav aria-label="Breadcrumb" class="flex min-w-0 flex-wrap items-center gap-0.5 font-mono text-xs">
+          <nav aria-label="Breadcrumb" class="flex min-w-0 flex-wrap items-center gap-0.5 font-mono text-[11px]">
             @if (activeSearch(); as q) {
               <span class="truncate text-zinc-400">
                 search: <span class="text-cyan-300">"{{ q }}"</span>
@@ -132,8 +132,8 @@
                   (click)="loadDirectory(crumb.path)"
                   [class]="
                     last
-                      ? 'rounded px-1.5 py-0.5 font-semibold text-zinc-100'
-                      : 'rounded px-1.5 py-0.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100'
+                      ? 'rounded px-1 py-0.5 font-semibold text-zinc-200'
+                      : 'rounded px-1 py-0.5 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200'
                   "
                 >
                   {{ crumb.label }}
@@ -142,29 +142,31 @@
             }
           </nav>
 
-          @if (canGoUp() && activeSearch() === null) {
+          @if (hasExpandedDirs() && activeSearch() === null) {
             <button
               type="button"
-              (click)="goUp()"
-              title="Parent directory"
-              class="shrink-0 rounded border border-zinc-800 bg-[#151924] px-2 py-0.5 font-mono text-[11px] text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+              (click)="collapseAll()"
+              title="Collapse all folders"
+              aria-label="Collapse all folders"
+              class="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200"
             >
-              ..
+              collapse
             </button>
           }
         </div>
 
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-medium tracking-wider text-zinc-500 uppercase">
-            {{ entries().length }} items
+          <span class="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+            Explorer &middot; {{ itemCount() }}
           </span>
 
           @if (!auth.readOnly() && activeSearch() === null) {
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1">
               <button
                 type="button"
                 (click)="openCreateModal(false)"
-                class="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#151924] px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+                title="New file in {{ targetDir() }}"
+                class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <svg class="h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" d="M12 5v14M5 12h14" />
@@ -174,7 +176,8 @@
               <button
                 type="button"
                 (click)="openCreateModal(true)"
-                class="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#151924] px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+                title="New folder in {{ targetDir() }}"
+                class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 <svg class="h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" d="M12 5v14M5 12h14" />
@@ -182,11 +185,9 @@
                 Folder
               </button>
               <label
-                class="inline-flex cursor-pointer items-center gap-1 rounded bg-cyan-500/90 px-2.5 py-1 text-[11px] font-semibold text-slate-950 transition hover:bg-cyan-400"
+                title="Upload files to {{ targetDir() }}"
+                class="inline-flex cursor-pointer items-center gap-1 rounded bg-cyan-500/90 px-2 py-0.5 text-[11px] font-semibold text-slate-950 transition hover:bg-cyan-400"
               >
-                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16" />
-                </svg>
                 @if (uploading()) {
                   Uploading...
                 } @else {
@@ -205,11 +206,11 @@
         </div>
       </div>
 
-      <!-- Explorer List -->
+      <!-- Expandable Tree List -->
       <div class="min-h-0 flex-1 overflow-y-auto py-1">
-        @if (loading()) {
-          <div class="px-4 py-12 text-center text-xs text-zinc-500">Loading directory...</div>
-        } @else if (entries().length === 0) {
+        @if (rootLoading() || searchLoading()) {
+          <div class="px-4 py-12 text-center text-xs text-zinc-500">Loading...</div>
+        } @else if (visibleNodes().length === 0) {
           <div class="px-4 py-12 text-center text-xs text-zinc-500">
             @if (activeSearch() !== null) {
               No matching files or folders found.
@@ -218,43 +219,72 @@
             }
           </div>
         } @else {
-          <ul class="divide-y divide-zinc-800/40">
-            @for (entry of entries(); track entry.path) {
+          <ul>
+            @for (node of visibleNodes(); track node.entry.path) {
               <li
-                (click)="openEntry(entry)"
+                (click)="openEntry(node.entry)"
+                [style.padding-left.px]="10 + node.depth * 14"
                 [class]="
-                  selectedEntry()?.path === entry.path
-                    ? 'group flex cursor-pointer items-center justify-between gap-2 border-l-2 border-cyan-400 bg-cyan-500/10 px-3 py-2'
-                    : 'group flex cursor-pointer items-center justify-between gap-2 border-l-2 border-transparent px-3 py-2 transition hover:bg-zinc-800/50'
+                  activeTabPath() === node.entry.path
+                    ? 'group flex cursor-pointer items-center justify-between gap-1.5 border-l-2 border-cyan-400 bg-cyan-500/10 py-1 pr-2.5'
+                    : node.entry.isDir && targetDir() === node.entry.path
+                      ? 'group flex cursor-pointer items-center justify-between gap-1.5 border-l-2 border-zinc-600 bg-zinc-800/40 py-1 pr-2.5'
+                      : 'group flex cursor-pointer items-center justify-between gap-1.5 border-l-2 border-transparent py-1 pr-2.5 transition hover:bg-zinc-800/45'
                 "
               >
-                <div class="flex min-w-0 flex-1 items-center gap-2.5">
-                  @switch (fileBadgeKind(entry)) {
+                <div class="flex min-w-0 flex-1 items-center gap-1.5">
+                  <!-- Folder Chevron / Spacer -->
+                  @if (node.entry.isDir && activeSearch() === null) {
+                    @if (node.loading) {
+                      <span class="inline-block h-3.5 w-3.5 shrink-0 animate-pulse text-center font-mono text-[10px] text-cyan-400">
+                        &bull;
+                      </span>
+                    } @else {
+                      <svg
+                        [class]="
+                          node.expanded
+                            ? 'h-3.5 w-3.5 shrink-0 rotate-90 text-zinc-400 transition-transform'
+                            : 'h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform'
+                        "
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" />
+                      </svg>
+                    }
+                  } @else {
+                    <span class="w-3.5 shrink-0"></span>
+                  }
+
+                  <!-- File/Folder Icon -->
+                  @switch (fileBadgeKind(node.entry)) {
                     @case ('dir') {
                       <svg class="h-4 w-4 shrink-0 text-amber-400/90" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M3 6.75A2.75 2.75 0 0 1 5.75 4h3.59a2.75 2.75 0 0 1 1.94.8l1.22 1.2H18.25A2.75 2.75 0 0 1 21 8.75v8.5A2.75 2.75 0 0 1 18.25 20H5.75A2.75 2.75 0 0 1 3 17.25v-10.5Z" />
                       </svg>
                     }
                     @case ('image') {
-                      <svg class="h-4 w-4 shrink-0 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <svg class="h-3.5 w-3.5 shrink-0 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <rect x="3" y="4" width="18" height="16" rx="2" />
                         <circle cx="8.5" cy="9.5" r="1.5" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="m21 16-5-5-6 6-2-2-5 5" />
                       </svg>
                     }
                     @case ('pdf') {
-                      <svg class="h-4 w-4 shrink-0 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <svg class="h-3.5 w-3.5 shrink-0 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5" />
                       </svg>
                     }
                     @case ('code') {
-                      <svg class="h-4 w-4 shrink-0 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <svg class="h-3.5 w-3.5 shrink-0 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m8 9-3 3 3 3m8-6 3 3-3 3m-5 2 2-10" />
                       </svg>
                     }
                     @default {
-                      <svg class="h-4 w-4 shrink-0 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <svg class="h-3.5 w-3.5 shrink-0 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5" />
                       </svg>
@@ -262,28 +292,30 @@
                   }
 
                   <div class="min-w-0 flex-1">
-                    <div class="truncate text-xs font-medium text-zinc-200">{{ entry.name }}</div>
+                    <div class="truncate text-xs text-zinc-200">{{ node.entry.name }}</div>
                     @if (activeSearch() !== null) {
-                      <div class="truncate font-mono text-[10px] text-zinc-500">{{ entry.path }}</div>
+                      <div class="truncate font-mono text-[10px] text-zinc-500">{{ node.entry.path }}</div>
                     }
                   </div>
                 </div>
 
-                <div class="flex shrink-0 items-center gap-1">
-                  <span class="mr-1 font-mono text-[11px] tabular-nums text-zinc-500">
-                    {{ formatSize(entry.size, entry.isDir) }}
-                  </span>
-
-                  <div class="flex items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                    @if (!entry.isDir) {
+                <!-- Hover Actions & Size -->
+                <div class="flex shrink-0 items-center gap-0.5">
+                  @if (!node.entry.isDir) {
+                    <span class="mr-1 font-mono text-[10px] tabular-nums text-zinc-600 group-hover:hidden">
+                      {{ formatSize(node.entry.size, false) }}
+                    </span>
+                  }
+                  <div class="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                    @if (!node.entry.isDir) {
                       <a
-                        [href]="downloadUrl(entry.path)"
+                        [href]="downloadUrl(node.entry.path)"
                         (click)="$event.stopPropagation()"
                         title="Download"
                         aria-label="Download"
                         class="rounded p-1 text-zinc-400 hover:bg-zinc-700/70 hover:text-zinc-100"
                       >
-                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16" />
                         </svg>
                       </a>
@@ -291,23 +323,23 @@
                     @if (!auth.readOnly()) {
                       <button
                         type="button"
-                        (click)="openRenameModal(entry, $event)"
+                        (click)="openRenameModal(node.entry, $event)"
                         title="Rename"
                         aria-label="Rename"
                         class="rounded p-1 text-zinc-400 hover:bg-zinc-700/70 hover:text-zinc-100"
                       >
-                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" />
                         </svg>
                       </button>
                       <button
                         type="button"
-                        (click)="openDeleteModal(entry, $event)"
+                        (click)="openDeleteModal(node.entry, $event)"
                         title="Delete"
                         aria-label="Delete"
                         class="rounded p-1 text-zinc-400 hover:bg-rose-500/20 hover:text-rose-400"
                       >
-                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" />
                         </svg>
                       </button>
@@ -321,140 +353,169 @@
       </div>
     </aside>
 
-    <!-- Right Workspace: Editor & Preview Canvas -->
+    <!-- Right Workspace: Multi-Tab Editor & Preview Canvas -->
     <section class="flex min-h-0 min-w-0 flex-1 flex-col bg-[#0B0D12]">
-      @if (fileLoading()) {
-        <div class="flex flex-1 items-center justify-center gap-2 text-xs text-zinc-400">
-          <span class="h-2 w-2 animate-pulse rounded-full bg-cyan-400"></span>
-          <span>Opening file...</span>
-        </div>
-      } @else if (activeFile(); as file) {
-        <!-- Active File Header Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 bg-[#10131B] px-4 py-2">
-          <div class="flex min-w-0 items-center gap-2.5">
-            <span class="truncate font-mono text-xs font-medium text-zinc-100">{{ file.path }}</span>
-            @if (file.language) {
-              <span class="rounded border border-zinc-700/80 bg-zinc-800/80 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
-                {{ file.language }}
-              </span>
-            }
-            <span class="hidden font-mono text-[11px] text-zinc-500 sm:inline">
-              {{ formatSize(file.size, false) }}
-            </span>
-            @if (isDirty()) {
-              <span class="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-                <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
-                Unsaved
-              </span>
-            } @else if (saveNotice(); as notice) {
-              <span class="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-                {{ notice }}
-              </span>
-            }
-          </div>
-
-          <div class="flex items-center gap-2">
-            <a
-              [href]="downloadUrl(file.path)"
-              class="rounded border border-zinc-800 bg-[#151924] px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+      @if (openTabs().length > 0) {
+        <!-- VS Code-Style Editor Tab Strip -->
+        <div class="flex h-9 shrink-0 items-stretch overflow-x-auto border-b border-zinc-800/90 bg-[#0E1117]">
+          @for (tab of openTabs(); track tab.entry.path) {
+            <div
+              role="tab"
+              [attr.aria-selected]="activeTabPath() === tab.entry.path"
+              [title]="tab.entry.path"
+              (click)="selectTab(tab.entry.path)"
+              [class]="
+                activeTabPath() === tab.entry.path
+                  ? 'group flex shrink-0 cursor-pointer items-center gap-2 border-t-2 border-t-cyan-400 border-r border-r-zinc-800/90 bg-[#0B0D12] px-3 text-xs text-zinc-100'
+                  : 'group flex shrink-0 cursor-pointer items-center gap-2 border-t-2 border-t-transparent border-r border-r-zinc-800/60 bg-[#0E1117] px-3 text-xs text-zinc-400 transition hover:bg-[#131720] hover:text-zinc-200'
+              "
             >
-              Download
-            </a>
-
-            @if (file.kind === 'text' && file.editable) {
-              @if (isDirty()) {
-                <button
-                  type="button"
-                  (click)="discardChanges()"
-                  class="rounded border border-zinc-800 bg-[#151924] px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
-                >
-                  Discard
-                </button>
+              <span class="max-w-[160px] truncate">{{ tab.entry.name }}</span>
+              @if (isTabDirty(tab)) {
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-400" title="Unsaved changes"></span>
               }
               <button
                 type="button"
-                (click)="saveActiveFile()"
-                [disabled]="!isDirty() || saving()"
-                class="rounded bg-cyan-500 px-3 py-1 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40"
+                (click)="closeTab(tab.entry.path, $event)"
+                [attr.aria-label]="'Close ' + tab.entry.name"
+                class="rounded p-0.5 text-zinc-500 opacity-70 transition hover:bg-zinc-800 hover:text-zinc-100 group-hover:opacity-100"
               >
-                @if (saving()) {
-                  Saving...
-                } @else {
-                  Save
-                }
+                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" d="M6 6l12 12M18 6 6 18" />
+                </svg>
               </button>
-            }
-
-            <button
-              type="button"
-              (click)="closeActiveFile()"
-              title="Close"
-              aria-label="Close file"
-              class="rounded p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200"
-            >
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </div>
+            </div>
+          }
         </div>
+      }
 
-        <!-- Active File Body -->
-        @if (file.kind === 'text') {
-          <div class="min-h-0 flex-1">
-            <app-monaco-editor
-              [value]="editorContent()"
-              [language]="file.language || 'plaintext'"
-              [readOnly]="!file.editable"
-              (valueChange)="onEditorChange($event)"
-              (saveRequested)="saveActiveFile()"
-            />
+      @if (activeTab(); as tab) {
+        @if (tab.loading) {
+          <div class="flex flex-1 items-center justify-center gap-2 text-xs text-zinc-400">
+            <span class="h-2 w-2 animate-pulse rounded-full bg-cyan-400"></span>
+            <span>Opening {{ tab.entry.name }}...</span>
           </div>
-        } @else if (file.kind === 'image') {
-          <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto p-6">
-            <div class="checkerboard-dark rounded-lg border border-zinc-800 p-3 shadow-xl">
-              <img
-                [src]="rawUrl(file.path)"
-                [alt]="file.name"
-                class="max-h-[70vh] max-w-full rounded object-contain"
+        } @else if (tab.error) {
+          <div class="flex flex-1 items-center justify-center p-6 text-xs text-rose-400">
+            {{ tab.error }}
+          </div>
+        } @else if (tab.file; as file) {
+          <!-- Active File Sub-Header Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/70 bg-[#0B0D12] px-4 py-1.5">
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="truncate font-mono text-[11px] text-zinc-400">{{ file.path }}</span>
+              @if (file.language) {
+                <span class="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                  {{ file.language }}
+                </span>
+              }
+              <span class="hidden font-mono text-[11px] text-zinc-600 sm:inline">
+                {{ formatSize(file.size, false) }}
+              </span>
+              @if (activeTabDirty()) {
+                <span class="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                  Unsaved
+                </span>
+              } @else if (tab.saveNotice; as notice) {
+                <span class="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                  {{ notice }}
+                </span>
+              }
+            </div>
+
+            <div class="flex items-center gap-2">
+              <a
+                [href]="downloadUrl(file.path)"
+                class="rounded border border-zinc-800 bg-[#121620] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+              >
+                Download
+              </a>
+
+              @if (file.kind === 'text' && file.editable) {
+                @if (activeTabDirty()) {
+                  <button
+                    type="button"
+                    (click)="discardChanges()"
+                    class="rounded border border-zinc-800 bg-[#121620] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+                  >
+                    Discard
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="saveActiveFile()"
+                  [disabled]="!activeTabDirty() || tab.saving"
+                  class="rounded bg-cyan-500 px-3 py-1 text-[11px] font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  @if (tab.saving) {
+                    Saving...
+                  } @else {
+                    Save
+                  }
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Active File Body -->
+          @if (file.kind === 'text') {
+            <div class="min-h-0 flex-1">
+              <app-monaco-editor
+                [path]="file.path"
+                [openPaths]="openTabPaths()"
+                [value]="tab.editorContent"
+                [language]="file.language || 'plaintext'"
+                [readOnly]="!file.editable"
+                (valueChange)="onEditorChange($event)"
+                (saveRequested)="saveActiveFile()"
               />
             </div>
-            <div class="font-mono text-xs text-zinc-500">
-              {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
+          } @else if (file.kind === 'image') {
+            <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto p-6">
+              <div class="checkerboard-dark rounded-lg border border-zinc-800 p-3 shadow-xl">
+                <img
+                  [src]="rawUrl(file.path)"
+                  [alt]="file.name"
+                  class="max-h-[70vh] max-w-full rounded object-contain"
+                />
+              </div>
+              <div class="font-mono text-xs text-zinc-500">
+                {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
+              </div>
             </div>
-          </div>
-        } @else if (file.kind === 'pdf') {
-          <div class="min-h-0 flex-1 bg-zinc-950">
-            @if (pdfSafeUrl(); as pdfUrl) {
-              <iframe [src]="pdfUrl" [title]="file.name" class="h-full w-full border-0"></iframe>
-            }
-          </div>
-        } @else {
-          <div class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-            <div class="flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-[#121620] text-zinc-400">
-              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5" />
-              </svg>
-            </div>
-            <div class="text-sm font-medium text-zinc-200">{{ file.name }}</div>
-            <div class="font-mono text-xs text-zinc-500">
-              {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
-            </div>
-            <p class="max-w-md text-xs text-zinc-400">
-              @if (file.tooLargeForEditor) {
-                This file exceeds the 5 MB inline editor limit. Download it to inspect or edit locally.
-              } @else {
-                Binary files cannot be edited in the browser. Download the file instead.
+          } @else if (file.kind === 'pdf') {
+            <div class="min-h-0 flex-1 bg-zinc-950">
+              @if (pdfSafeUrl(); as pdfUrl) {
+                <iframe [src]="pdfUrl" [title]="file.name" class="h-full w-full border-0"></iframe>
               }
-            </p>
-            <a
-              [href]="downloadUrl(file.path)"
-              class="mt-1 rounded-md bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
-            >
-              Download File
-            </a>
-          </div>
+            </div>
+          } @else {
+            <div class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+              <div class="flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-[#121620] text-zinc-400">
+                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5" />
+                </svg>
+              </div>
+              <div class="text-sm font-medium text-zinc-200">{{ file.name }}</div>
+              <div class="font-mono text-xs text-zinc-500">
+                {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
+              </div>
+              <p class="max-w-md text-xs text-zinc-400">
+                @if (file.tooLargeForEditor) {
+                  This file exceeds the 5 MB inline editor limit. Download it to inspect or edit locally.
+                } @else {
+                  Binary files cannot be edited in the browser. Download the file instead.
+                }
+              </p>
+              <a
+                [href]="downloadUrl(file.path)"
+                class="mt-1 rounded-md bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
+              >
+                Download File
+              </a>
+            </div>
+          }
         }
       } @else {
         <!-- Minimal Workbench Empty State -->
@@ -465,12 +526,13 @@
             </svg>
           </div>
           <div>
-            <p class="text-sm font-medium text-zinc-300">No file selected</p>
+            <p class="text-sm font-medium text-zinc-300">No open files</p>
             <p class="mt-1 text-xs text-zinc-500">
-              Select any text file, config, image, or PDF from the explorer to inspect or edit.
+              Expand folders in the explorer and click files to open multiple tabs.
             </p>
           </div>
           <div class="flex flex-wrap items-center justify-center gap-3 pt-1 font-mono text-[11px] text-zinc-500">
+            <span class="rounded border border-zinc-800 bg-[#121620] px-2 py-1">/ search</span>
             <span class="rounded border border-zinc-800 bg-[#121620] px-2 py-1">Ctrl+S save</span>
             <span class="rounded border border-zinc-800 bg-[#121620] px-2 py-1">Drag &amp; drop upload</span>
           </div>
@@ -519,10 +581,10 @@
           <h3 class="text-sm font-semibold text-zinc-100">
             @switch (action.kind) {
               @case ('new-file') {
-                New file
+                New file in {{ targetDir() }}
               }
               @case ('new-folder') {
-                New folder
+                New folder in {{ targetDir() }}
               }
               @case ('rename') {
                 Rename "{{ action.entry.name }}"

@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  HostListener,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
@@ -11,6 +20,24 @@ import { MonacoEditorComponent } from '../editor/monaco-editor.component';
 export interface BreadcrumbSegment {
   label: string;
   path: string;
+}
+
+export interface TreeNode {
+  entry: FsEntry;
+  depth: number;
+  expanded: boolean;
+  loading: boolean;
+}
+
+export interface OpenFileTab {
+  entry: FsEntry;
+  file: FileContentResponse | null;
+  loading: boolean;
+  error: string | null;
+  savedContent: string;
+  editorContent: string;
+  saving: boolean;
+  saveNotice: string | null;
 }
 
 type ModalAction =
@@ -30,39 +57,92 @@ export class BrowserComponent implements OnInit {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
-  protected readonly currentPath = signal<string>('.');
-  protected readonly entries = signal<FsEntry[]>([]);
-  protected readonly selectedEntry = signal<FsEntry | null>(null);
-  protected readonly loading = signal<boolean>(false);
-  protected readonly errorMessage = signal<string | null>(null);
-  protected readonly statusMessage = signal<string | null>(null);
+  // Explorer tree state
+  protected readonly targetDir = signal<string>('.');
+  protected readonly childrenByDir = signal<Record<string, FsEntry[]>>({});
+  protected readonly expandedDirs = signal<Set<string>>(new Set());
+  protected readonly loadingDirs = signal<Set<string>>(new Set());
+  protected readonly rootLoading = signal<boolean>(false);
 
   // Search state
   protected searchQuery = '';
   protected readonly activeSearch = signal<string | null>(null);
+  protected readonly searchResults = signal<FsEntry[]>([]);
+  protected readonly searchLoading = signal<boolean>(false);
 
-  // Editor & preview state
-  protected readonly fileLoading = signal<boolean>(false);
-  protected readonly activeFile = signal<FileContentResponse | null>(null);
-  protected readonly editorContent = signal<string>('');
-  protected readonly savedContent = signal<string>('');
-  protected readonly saving = signal<boolean>(false);
-  protected readonly saveNotice = signal<string | null>(null);
+  // Multi-tab editor & preview state
+  protected readonly openTabs = signal<OpenFileTab[]>([]);
+  protected readonly activeTabPath = signal<string | null>(null);
 
-  // Upload & modal action state
+  // Alerts, upload & modal state
+  protected readonly errorMessage = signal<string | null>(null);
+  protected readonly statusMessage = signal<string | null>(null);
   protected readonly uploading = signal<boolean>(false);
   protected readonly dragOver = signal<boolean>(false);
   protected readonly modalAction = signal<ModalAction | null>(null);
   protected modalInput = '';
   protected readonly actionBusy = signal<boolean>(false);
 
-  protected readonly isDirty = computed(() => {
-    const file = this.activeFile();
-    return !!file && file.kind === 'text' && this.editorContent() !== this.savedContent();
+  protected readonly visibleNodes = computed<TreeNode[]>(() => {
+    if (this.activeSearch() !== null) {
+      return this.searchResults().map((entry) => ({
+        entry,
+        depth: 0,
+        expanded: false,
+        loading: false,
+      }));
+    }
+
+    const byDir = this.childrenByDir();
+    const expanded = this.expandedDirs();
+    const loading = this.loadingDirs();
+    const nodes: TreeNode[] = [];
+
+    const walk = (dirPath: string, depth: number) => {
+      const items = byDir[dirPath] ?? [];
+      for (const entry of items) {
+        const isExpanded = entry.isDir && expanded.has(entry.path);
+        nodes.push({
+          entry,
+          depth,
+          expanded: isExpanded,
+          loading: entry.isDir && loading.has(entry.path),
+        });
+        if (isExpanded) {
+          walk(entry.path, depth + 1);
+        }
+      }
+    };
+
+    walk('.', 0);
+    return nodes;
+  });
+
+  protected readonly itemCount = computed(() =>
+    this.activeSearch() !== null
+      ? this.searchResults().length
+      : (this.childrenByDir()['.']?.length ?? 0),
+  );
+
+  protected readonly hasExpandedDirs = computed(() => this.expandedDirs().size > 0);
+
+  protected readonly activeTab = computed<OpenFileTab | null>(() => {
+    const activePath = this.activeTabPath();
+    if (!activePath) {
+      return null;
+    }
+    return this.openTabs().find((t) => t.entry.path === activePath) ?? null;
+  });
+
+  protected readonly openTabPaths = computed(() => this.openTabs().map((t) => t.entry.path));
+
+  protected readonly activeTabDirty = computed(() => {
+    const tab = this.activeTab();
+    return !!tab && this.isTabDirty(tab);
   });
 
   protected readonly breadcrumbs = computed<BreadcrumbSegment[]>(() => {
-    const raw = this.currentPath();
+    const raw = this.targetDir();
     const crumbs: BreadcrumbSegment[] = [{ label: 'root', path: '.' }];
     if (!raw || raw === '.') {
       return crumbs;
@@ -77,18 +157,16 @@ export class BrowserComponent implements OnInit {
     return crumbs;
   });
 
-  protected readonly canGoUp = computed(() => this.currentPath() !== '.');
-
   protected readonly pdfSafeUrl = computed<SafeResourceUrl | null>(() => {
-    const file = this.activeFile();
-    if (!file || file.kind !== 'pdf') {
+    const tab = this.activeTab();
+    if (!tab?.file || tab.file.kind !== 'pdf') {
       return null;
     }
-    return this.sanitizer.bypassSecurityTrustResourceUrl(this.fs.rawUrl(file.path));
+    return this.sanitizer.bypassSecurityTrustResourceUrl(this.fs.rawUrl(tab.file.path));
   });
 
   ngOnInit(): void {
-    void this.loadDirectory('.');
+    void this.loadDirectory('.', true);
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -120,27 +198,62 @@ export class BrowserComponent implements OnInit {
     return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
   }
 
-  async loadDirectory(path: string): Promise<void> {
-    if (!this.confirmDiscardIfDirty()) {
-      return;
+  async loadDirectory(path: string, resetSearch = false): Promise<void> {
+    const normalized = path || '.';
+    if (resetSearch) {
+      this.activeSearch.set(null);
+      this.searchQuery = '';
     }
 
-    this.loading.set(true);
+    if (normalized === '.') {
+      this.rootLoading.set(true);
+    } else {
+      this.setDirLoading(normalized, true);
+    }
     this.errorMessage.set(null);
-    this.statusMessage.set(null);
-    this.activeSearch.set(null);
-    this.searchQuery = '';
 
     try {
-      const res = await firstValueFrom(this.fs.list(path));
-      this.currentPath.set(res.path || '.');
-      this.entries.set(res.entries ?? []);
-      this.clearOpenFile();
+      const res = await firstValueFrom(this.fs.list(normalized));
+      const resolvedPath = res.path || '.';
+      this.childrenByDir.update((prev) => ({
+        ...prev,
+        [resolvedPath]: res.entries ?? [],
+      }));
+      this.targetDir.set(resolvedPath);
     } catch (err: unknown) {
       this.errorMessage.set(this.describeError(err, 'Failed to load directory contents.'));
     } finally {
-      this.loading.set(false);
+      if (normalized === '.') {
+        this.rootLoading.set(false);
+      } else {
+        this.setDirLoading(normalized, false);
+      }
     }
+  }
+
+  async toggleFolder(entry: FsEntry): Promise<void> {
+    this.targetDir.set(entry.path);
+    const expanded = this.expandedDirs();
+
+    if (expanded.has(entry.path)) {
+      const next = new Set(expanded);
+      next.delete(entry.path);
+      this.expandedDirs.set(next);
+      return;
+    }
+
+    const next = new Set(expanded);
+    next.add(entry.path);
+    this.expandedDirs.set(next);
+
+    if (!this.childrenByDir()[entry.path]) {
+      await this.loadDirectory(entry.path);
+    }
+  }
+
+  collapseAll(): void {
+    this.expandedDirs.set(new Set());
+    this.targetDir.set('.');
   }
 
   async runSearch(): Promise<void> {
@@ -149,116 +262,191 @@ export class BrowserComponent implements OnInit {
       await this.clearSearch();
       return;
     }
-    if (!this.confirmDiscardIfDirty()) {
-      return;
-    }
 
-    this.loading.set(true);
+    this.searchLoading.set(true);
     this.errorMessage.set(null);
-    this.statusMessage.set(null);
 
     try {
       const res = await firstValueFrom(this.fs.search(q));
       this.activeSearch.set(res.query);
-      this.entries.set(res.entries ?? []);
-      this.clearOpenFile();
+      this.searchResults.set(res.entries ?? []);
     } catch (err: unknown) {
       this.errorMessage.set(this.describeError(err, 'Search failed.'));
     } finally {
-      this.loading.set(false);
+      this.searchLoading.set(false);
     }
   }
 
   async clearSearch(): Promise<void> {
     this.searchQuery = '';
     if (this.activeSearch() !== null) {
-      await this.loadDirectory(this.currentPath());
+      this.activeSearch.set(null);
+      this.searchResults.set([]);
     }
   }
 
-  openEntry(entry: FsEntry): void {
+  async openEntry(entry: FsEntry): Promise<void> {
     if (entry.isDir) {
-      void this.loadDirectory(entry.path);
+      if (this.activeSearch() !== null) {
+        await this.revealDirectoryFromSearch(entry.path);
+        return;
+      }
+      await this.toggleFolder(entry);
       return;
     }
-    void this.openFile(entry);
+
+    this.targetDir.set(this.parentDirOf(entry.path));
+    await this.openFile(entry);
+  }
+
+  private async revealDirectoryFromSearch(dirPath: string): Promise<void> {
+    await this.clearSearch();
+    const parts = dirPath.split('/').filter(Boolean);
+    let acc = '';
+    const nextExpanded = new Set(this.expandedDirs());
+    for (const part of parts) {
+      acc = acc ? `${acc}/${part}` : part;
+      nextExpanded.add(acc);
+      if (!this.childrenByDir()[acc]) {
+        await this.loadDirectory(acc);
+      }
+    }
+    this.expandedDirs.set(nextExpanded);
+    this.targetDir.set(dirPath);
   }
 
   async openFile(entry: FsEntry): Promise<void> {
-    if (this.selectedEntry()?.path === entry.path) {
-      return;
-    }
-    if (!this.confirmDiscardIfDirty()) {
+    const existing = this.openTabs().find((t) => t.entry.path === entry.path);
+    if (existing) {
+      this.activeTabPath.set(entry.path);
       return;
     }
 
-    this.selectedEntry.set(entry);
-    this.fileLoading.set(true);
-    this.errorMessage.set(null);
-    this.saveNotice.set(null);
-    this.activeFile.set(null);
+    const newTab: OpenFileTab = {
+      entry,
+      file: null,
+      loading: true,
+      error: null,
+      savedContent: '',
+      editorContent: '',
+      saving: false,
+      saveNotice: null,
+    };
+
+    this.openTabs.update((tabs) => [...tabs, newTab]);
+    this.activeTabPath.set(entry.path);
 
     try {
       const file = await firstValueFrom(this.fs.getFile(entry.path));
-      this.activeFile.set(file);
       const initial = file.content ?? '';
-      this.savedContent.set(initial);
-      this.editorContent.set(initial);
+      this.updateTab(entry.path, (tab) => ({
+        ...tab,
+        file,
+        loading: false,
+        savedContent: initial,
+        editorContent: initial,
+      }));
     } catch (err: unknown) {
-      this.errorMessage.set(this.describeError(err, 'Failed to open file.'));
-    } finally {
-      this.fileLoading.set(false);
+      const msg = this.describeError(err, 'Failed to open file.');
+      this.updateTab(entry.path, (tab) => ({
+        ...tab,
+        loading: false,
+        error: msg,
+      }));
     }
   }
 
-  closeActiveFile(): void {
-    if (!this.confirmDiscardIfDirty()) {
+  selectTab(path: string): void {
+    this.activeTabPath.set(path);
+  }
+
+  closeTab(path: string, event?: Event): void {
+    event?.stopPropagation();
+    const tab = this.openTabs().find((t) => t.entry.path === path);
+    if (!tab) {
       return;
     }
-    this.clearOpenFile();
+    if (this.isTabDirty(tab)) {
+      if (!window.confirm(`Discard unsaved changes in "${tab.entry.name}"?`)) {
+        return;
+      }
+    }
+
+    const tabs = this.openTabs();
+    const idx = tabs.findIndex((t) => t.entry.path === path);
+    const remaining = tabs.filter((t) => t.entry.path !== path);
+    this.openTabs.set(remaining);
+
+    if (this.activeTabPath() === path) {
+      if (remaining.length === 0) {
+        this.activeTabPath.set(null);
+      } else {
+        const nextIdx = Math.min(idx, remaining.length - 1);
+        this.activeTabPath.set(remaining[nextIdx].entry.path);
+      }
+    }
+  }
+
+  isTabDirty(tab: OpenFileTab): boolean {
+    return !!tab.file && tab.file.kind === 'text' && tab.editorContent !== tab.savedContent;
   }
 
   onEditorChange(nextValue: string): void {
-    this.editorContent.set(nextValue);
-    this.saveNotice.set(null);
+    const path = this.activeTabPath();
+    if (!path) {
+      return;
+    }
+    this.updateTab(path, (tab) => ({
+      ...tab,
+      editorContent: nextValue,
+      saveNotice: null,
+    }));
   }
 
   discardChanges(): void {
-    this.editorContent.set(this.savedContent());
-    this.saveNotice.set(null);
+    const path = this.activeTabPath();
+    if (!path) {
+      return;
+    }
+    this.updateTab(path, (tab) => ({
+      ...tab,
+      editorContent: tab.savedContent,
+      saveNotice: null,
+    }));
   }
 
   async saveActiveFile(): Promise<void> {
-    const file = this.activeFile();
-    if (!file || file.kind !== 'text' || !file.editable || this.saving()) {
+    const tab = this.activeTab();
+    if (!tab?.file || tab.file.kind !== 'text' || !tab.file.editable || tab.saving) {
       return;
     }
 
-    this.saving.set(true);
+    const path = tab.entry.path;
+    const contentToSave = tab.editorContent;
+    this.updateTab(path, (t) => ({ ...t, saving: true, saveNotice: null }));
     this.errorMessage.set(null);
-    this.saveNotice.set(null);
 
     try {
-      const contentToSave = this.editorContent();
-      const res = await firstValueFrom(this.fs.saveFile(file.path, contentToSave));
-      this.savedContent.set(contentToSave);
-      this.activeFile.set({
-        ...file,
-        size: res.entry.size,
-        modTime: res.entry.modTime,
-        content: contentToSave,
-      });
-      this.entries.update((list) =>
-        list.map((item) => (item.path === res.entry.path ? res.entry : item)),
-      );
-      if (this.selectedEntry()?.path === res.entry.path) {
-        this.selectedEntry.set(res.entry);
-      }
-      this.saveNotice.set('Saved');
+      const res = await firstValueFrom(this.fs.saveFile(path, contentToSave));
+      this.updateTab(path, (t) => ({
+        ...t,
+        saving: false,
+        savedContent: contentToSave,
+        saveNotice: 'Saved',
+        entry: res.entry,
+        file: t.file
+          ? {
+              ...t.file,
+              size: res.entry.size,
+              modTime: res.entry.modTime,
+              content: contentToSave,
+            }
+          : null,
+      }));
+      this.replaceEntryInTree(res.entry);
     } catch (err: unknown) {
       this.errorMessage.set(this.describeError(err, 'Failed to save file.'));
-    } finally {
-      this.saving.set(false);
+      this.updateTab(path, (t) => ({ ...t, saving: false }));
     }
   }
 
@@ -301,14 +489,15 @@ export class BrowserComponent implements OnInit {
       return;
     }
 
+    const destDir = this.targetDir();
     this.uploading.set(true);
     this.errorMessage.set(null);
     this.statusMessage.set(null);
 
     try {
-      const res = await firstValueFrom(this.fs.upload(this.currentPath(), files));
-      this.statusMessage.set(`Uploaded ${res.uploaded.length} file(s).`);
-      await this.reloadCurrentView();
+      const res = await firstValueFrom(this.fs.upload(destDir, files));
+      this.statusMessage.set(`Uploaded ${res.uploaded.length} file(s) to ${destDir}.`);
+      await this.reloadDirectory(destDir);
     } catch (err: unknown) {
       this.errorMessage.set(this.describeError(err, 'File upload failed.'));
     } finally {
@@ -357,10 +546,11 @@ export class BrowserComponent implements OnInit {
           this.errorMessage.set('Enter a valid name without path separators.');
           return;
         }
-        const target = this.joinInCurrentDir(name);
+        const dir = this.targetDir();
+        const target = dir === '.' ? name : `${dir}/${name}`;
         const res = await firstValueFrom(this.fs.create(target, action.kind === 'new-folder'));
         this.modalAction.set(null);
-        await this.reloadCurrentView();
+        await this.reloadDirectory(dir);
         if (!res.entry.isDir) {
           await this.openFile(res.entry);
         }
@@ -372,26 +562,37 @@ export class BrowserComponent implements OnInit {
         }
         const parent = this.parentDirOf(action.entry.path);
         const newPath = parent === '.' ? nextName : `${parent}/${nextName}`;
-        await firstValueFrom(this.fs.rename(action.entry.path, newPath));
-        if (this.selectedEntry()?.path === action.entry.path) {
-          this.clearOpenFile();
-        }
+        const res = await firstValueFrom(this.fs.rename(action.entry.path, newPath));
+        this.handleRenamedInTabsAndTree(action.entry, res.entry);
         this.modalAction.set(null);
-        await this.reloadCurrentView();
+        await this.reloadAfterTreeMutation(parent);
       } else if (action.kind === 'delete') {
         await firstValueFrom(this.fs.delete(action.entry.path));
-        if (this.selectedEntry()?.path === action.entry.path) {
-          this.clearOpenFile();
-        }
+        this.handleDeletedInTabsAndTree(action.entry);
         this.modalAction.set(null);
         this.statusMessage.set(`Deleted "${action.entry.name}".`);
-        await this.reloadCurrentView();
+        await this.reloadAfterTreeMutation(this.parentDirOf(action.entry.path));
       }
     } catch (err: unknown) {
       this.errorMessage.set(this.describeError(err, 'Operation failed.'));
     } finally {
       this.actionBusy.set(false);
     }
+  }
+
+  async refresh(): Promise<void> {
+    const q = this.activeSearch();
+    if (q !== null) {
+      await this.runSearch();
+      return;
+    }
+
+    const prevTarget = this.targetDir();
+    const dirsToRefresh = ['.', ...Array.from(this.expandedDirs())];
+    for (const dir of dirsToRefresh) {
+      await this.reloadDirectory(dir);
+    }
+    this.targetDir.set(prevTarget);
   }
 
   fileBadgeKind(entry: FsEntry): 'dir' | 'image' | 'pdf' | 'code' | 'file' {
@@ -444,18 +645,6 @@ export class BrowserComponent implements OnInit {
     return this.fs.rawUrl(path);
   }
 
-  goUp(): void {
-    const path = this.currentPath();
-    if (!path || path === '.') {
-      return;
-    }
-    void this.loadDirectory(this.parentDirOf(path));
-  }
-
-  refresh(): void {
-    void this.reloadCurrentView();
-  }
-
   dismissError(): void {
     this.errorMessage.set(null);
   }
@@ -481,49 +670,137 @@ export class BrowserComponent implements OnInit {
     return `${value.toFixed(1)} ${units[unitIndex]}`;
   }
 
-  formatDate(iso: string): string {
-    const parsed = new Date(iso);
-    if (Number.isNaN(parsed.getTime())) {
-      return iso;
-    }
-    return parsed.toLocaleString();
-  }
-
-  private async reloadCurrentView(): Promise<void> {
+  private async reloadAfterTreeMutation(parentDir: string): Promise<void> {
     const q = this.activeSearch();
     if (q !== null) {
       const res = await firstValueFrom(this.fs.search(q));
-      this.entries.set(res.entries ?? []);
+      this.searchResults.set(res.entries ?? []);
       return;
     }
-    const res = await firstValueFrom(this.fs.list(this.currentPath()));
-    this.currentPath.set(res.path || '.');
-    this.entries.set(res.entries ?? []);
+    await this.reloadDirectory(parentDir);
   }
 
-  private joinInCurrentDir(name: string): string {
-    const dir = this.currentPath();
-    return !dir || dir === '.' ? name : `${dir}/${name}`;
+  private async reloadDirectory(dir: string): Promise<void> {
+    const res = await firstValueFrom(this.fs.list(dir));
+    const resolved = res.path || '.';
+    this.childrenByDir.update((prev) => ({
+      ...prev,
+      [resolved]: res.entries ?? [],
+    }));
+    if (resolved !== '.') {
+      const next = new Set(this.expandedDirs());
+      next.add(resolved);
+      this.expandedDirs.set(next);
+    }
+  }
+
+  private setDirLoading(dir: string, isLoading: boolean): void {
+    this.loadingDirs.update((prev) => {
+      const next = new Set(prev);
+      if (isLoading) {
+        next.add(dir);
+      } else {
+        next.delete(dir);
+      }
+      return next;
+    });
+  }
+
+  private updateTab(path: string, updater: (tab: OpenFileTab) => OpenFileTab): void {
+    this.openTabs.update((tabs) => tabs.map((t) => (t.entry.path === path ? updater(t) : t)));
+  }
+
+  private replaceEntryInTree(updated: FsEntry): void {
+    const parent = this.parentDirOf(updated.path);
+    this.childrenByDir.update((prev) => {
+      const list = prev[parent];
+      if (!list) {
+        return prev;
+      }
+      return {
+        ...prev,
+        [parent]: list.map((item) => (item.path === updated.path ? updated : item)),
+      };
+    });
+  }
+
+  private handleRenamedInTabsAndTree(oldEntry: FsEntry, newEntry: FsEntry): void {
+    const oldPath = oldEntry.path;
+    const newPath = newEntry.path;
+
+    if (!oldEntry.isDir) {
+      this.openTabs.update((tabs) =>
+        tabs.map((tab) =>
+          tab.entry.path === oldPath
+            ? {
+                ...tab,
+                entry: newEntry,
+                file: tab.file ? { ...tab.file, path: newPath, name: newEntry.name } : null,
+              }
+            : tab,
+        ),
+      );
+      if (this.activeTabPath() === oldPath) {
+        this.activeTabPath.set(newPath);
+      }
+      return;
+    }
+
+    // Close/prune cached subtrees and tabs under renamed directory.
+    const prefix = oldPath + '/';
+    this.closeTabsByPrefix(oldPath, prefix);
+    this.pruneDirCaches(oldPath, prefix);
+    if (this.targetDir() === oldPath || this.targetDir().startsWith(prefix)) {
+      this.targetDir.set(newPath);
+    }
+  }
+
+  private handleDeletedInTabsAndTree(entry: FsEntry): void {
+    const prefix = entry.path + '/';
+    this.closeTabsByPrefix(entry.path, prefix);
+    if (entry.isDir) {
+      this.pruneDirCaches(entry.path, prefix);
+      if (this.targetDir() === entry.path || this.targetDir().startsWith(prefix)) {
+        this.targetDir.set(this.parentDirOf(entry.path));
+      }
+    }
+  }
+
+  private closeTabsByPrefix(exactPath: string, prefix: string): void {
+    const remaining = this.openTabs().filter(
+      (t) => t.entry.path !== exactPath && !t.entry.path.startsWith(prefix),
+    );
+    this.openTabs.set(remaining);
+    const active = this.activeTabPath();
+    if (active && (active === exactPath || active.startsWith(prefix))) {
+      this.activeTabPath.set(remaining.length > 0 ? remaining[0].entry.path : null);
+    }
+  }
+
+  private pruneDirCaches(exactPath: string, prefix: string): void {
+    this.expandedDirs.update((prev) => {
+      const next = new Set<string>();
+      for (const p of prev) {
+        if (p !== exactPath && !p.startsWith(prefix)) {
+          next.add(p);
+        }
+      }
+      return next;
+    });
+    this.childrenByDir.update((prev) => {
+      const next: Record<string, FsEntry[]> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (k !== exactPath && !k.startsWith(prefix)) {
+          next[k] = v;
+        }
+      }
+      return next;
+    });
   }
 
   private parentDirOf(relPath: string): string {
     const idx = relPath.lastIndexOf('/');
     return idx === -1 ? '.' : relPath.slice(0, idx);
-  }
-
-  private clearOpenFile(): void {
-    this.selectedEntry.set(null);
-    this.activeFile.set(null);
-    this.editorContent.set('');
-    this.savedContent.set('');
-    this.saveNotice.set(null);
-  }
-
-  private confirmDiscardIfDirty(): boolean {
-    if (!this.isDirty()) {
-      return true;
-    }
-    return window.confirm('You have unsaved changes. Discard them?');
   }
 
   private describeError(err: unknown, fallback: string): string {
