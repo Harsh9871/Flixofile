@@ -114,4 +114,51 @@ describe('App', () => {
     expect(el.textContent).toContain('Save');
     httpTesting.verify();
   });
+
+  it('should require confirmation before deleting a file', async () => {
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    auth.status.set('authenticated');
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne('/api/auth/session')
+      .flush({ authenticated: true, csrfToken: 'tok', readOnly: false });
+    httpTesting.expectOne('/api/fs/list').flush({
+      path: '.',
+      readOnly: false,
+      entries: [
+        { name: 'old.txt', path: 'old.txt', isDir: false, size: 4, modTime: '2026-12-09T10:00:00Z' },
+      ],
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+    const deleteRowBtn = buttons.find((b) => b.textContent?.trim() === 'Delete');
+    expect(deleteRowBtn).toBeTruthy();
+    deleteRowBtn!.click();
+    fixture.detectChanges();
+
+    // No DELETE request sent yet until confirmation modal button is clicked.
+    httpTesting.expectNone('/api/fs/delete?path=old.txt');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Confirm deletion');
+
+    const confirmBtn = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).filter((b) => b.textContent?.trim() === 'Delete')[1];
+    confirmBtn.click();
+    fixture.detectChanges();
+
+    const delReq = httpTesting.expectOne('/api/fs/delete?path=old.txt');
+    expect(delReq.request.method).toBe('DELETE');
+    delReq.flush({ deleted: 'old.txt' });
+
+    await fixture.whenStable();
+    httpTesting.expectOne('/api/fs/list').flush({ path: '.', readOnly: false, entries: [] });
+    httpTesting.verify();
+  });
 });
