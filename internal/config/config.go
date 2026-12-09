@@ -16,6 +16,12 @@ import (
 	"time"
 )
 
+// Version is overridden at link time via -ldflags "-X github.com/Harsh9871/Flixofile/internal/config.Version=...".
+var Version = "dev"
+
+// ErrVersionRequested indicates the user passed --version.
+var ErrVersionRequested = errors.New("version requested")
+
 // AccessMode controls which network interfaces and security gates Flixofile uses.
 type AccessMode string
 
@@ -106,7 +112,9 @@ func parseFlagsWith(args []string, euid int, errOut io.Writer) (Config, error) {
 	var modeStr string
 	var hostOverride string
 	var maxUploadMB int64
+	var showVersion bool
 
+	fs.BoolVar(&showVersion, "version", false, "print flixofile version and exit")
 	fs.StringVar(&cfg.RootDir, "root", cfg.RootDir, "root directory to manage (default: current directory)")
 	fs.StringVar(&modeStr, "mode", string(cfg.Mode), "access mode: localhost, lan, or public")
 	fs.StringVar(&hostOverride, "host", "", "bind address override (defaults: 127.0.0.1 for localhost, 0.0.0.0 for lan/public)")
@@ -120,6 +128,9 @@ func parseFlagsWith(args []string, euid int, errOut io.Writer) (Config, error) {
 
 	if err := fs.Parse(args); err != nil {
 		return Config{}, err
+	}
+	if showVersion {
+		return Config{}, ErrVersionRequested
 	}
 	if fs.NArg() > 0 {
 		return Config{}, fmt.Errorf("unexpected positional arguments: %v", fs.Args())
