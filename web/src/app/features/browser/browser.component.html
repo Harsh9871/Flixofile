@@ -78,7 +78,7 @@
     <!-- Main Two-Pane Workspace -->
     <div class="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
       <!-- File Browser -->
-      <section class="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-7">
+      <section class="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-5">
         <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
           <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Files</h2>
           <span class="text-xs text-slate-500">{{ entries().length }} items</span>
@@ -137,38 +137,94 @@
       </section>
 
       <!-- Preview / Editor Panel -->
-      <section class="flex flex-col rounded-lg border border-slate-200 bg-white lg:col-span-5">
-        <div class="border-b border-slate-200 px-4 py-2.5">
-          <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-            Preview &amp; Editor
-          </h2>
+      <section class="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-7">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+              Preview &amp; Editor
+            </h2>
+            @if (activeFile(); as file) {
+              <span class="truncate font-mono text-xs text-slate-600">{{ file.path }}</span>
+              @if (file.language) {
+                <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                  {{ file.language }}
+                </span>
+              }
+              @if (isDirty()) {
+                <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                  Unsaved
+                </span>
+              } @else if (saveNotice(); as notice) {
+                <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                  {{ notice }}
+                </span>
+              }
+            }
+          </div>
+
+          @if (activeFile(); as file) {
+            @if (file.kind === 'text' && file.editable) {
+              <div class="flex items-center gap-2">
+                @if (isDirty()) {
+                  <button
+                    type="button"
+                    (click)="discardChanges()"
+                    class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Discard
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="saveActiveFile()"
+                  [disabled]="!isDirty() || saving()"
+                  class="rounded bg-slate-900 px-3 py-1 text-xs font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  @if (saving()) {
+                    Saving...
+                  } @else {
+                    Save
+                  }
+                </button>
+              </div>
+            }
+          }
         </div>
 
-        @if (selectedEntry(); as file) {
-          <div class="flex flex-1 flex-col gap-3 p-4 text-sm">
-            <div>
-              <div class="text-base font-semibold text-slate-900">{{ file.name }}</div>
-              <div class="mt-0.5 font-mono text-xs text-slate-500">{{ file.path }}</div>
-            </div>
-
-            <dl class="grid grid-cols-2 gap-2 rounded-md border border-slate-100 bg-slate-50 p-3 text-xs">
-              <div>
-                <dt class="text-slate-500">Size</dt>
-                <dd class="mt-0.5 font-medium text-slate-900">{{ formatSize(file.size, false) }}</dd>
-              </div>
-              <div>
-                <dt class="text-slate-500">Modified</dt>
-                <dd class="mt-0.5 font-medium text-slate-900">{{ formatDate(file.modTime) }}</dd>
-              </div>
-            </dl>
-
-            <div class="flex flex-1 items-center justify-center rounded-md border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-              Text editing (Monaco Editor) and file previews will be attached here in Steps 5 and 6.
-            </div>
+        @if (fileLoading()) {
+          <div class="flex flex-1 items-center justify-center p-12 text-sm text-slate-500">
+            Loading file...
           </div>
+        } @else if (activeFile(); as file) {
+          @if (file.kind === 'text') {
+            <div class="flex-1">
+              <app-monaco-editor
+                [value]="editorContent()"
+                [language]="file.language || 'plaintext'"
+                [readOnly]="!file.editable"
+                (valueChange)="onEditorChange($event)"
+                (saveRequested)="saveActiveFile()"
+              />
+            </div>
+          } @else {
+            <div class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+              <div class="text-sm font-medium text-slate-800">{{ file.name }}</div>
+              <div class="text-xs text-slate-500">
+                Detected type: <span class="font-mono">{{ file.kind }}</span> ({{ file.mimeType }}) &bull;
+                {{ formatSize(file.size, false) }}
+              </div>
+              <p class="mt-2 max-w-md text-xs text-slate-500">
+                @if (file.tooLargeForEditor) {
+                  This file exceeds the 5 MB inline editor limit. Download support will be added in Step 6.
+                } @else {
+                  Image/PDF previews and binary downloads will be added in Step 6.
+                }
+              </p>
+            </div>
+          }
         } @else {
-          <div class="flex flex-1 items-center justify-center p-8 text-center text-sm text-slate-500">
-            Select a file to inspect its details, preview, or edit.
+          <div class="flex flex-1 items-center justify-center p-12 text-center text-sm text-slate-500">
+            Select a file to preview or edit.
           </div>
         }
       </section>

@@ -191,3 +191,84 @@ func TestLoginRateLimitReturns429(t *testing.T) {
 		t.Errorf("expected Retry-After header on 429 response")
 	}
 }
+
+func TestGetAndSaveTextFileWithContentDetection(t *testing.T) {
+	srv, creds, rootDir := newTestServer(t)
+	if err := os.WriteFile(filepath.Join(rootDir, "Dockerfile"), []byte("FROM alpine:3.20\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rootDir, "binary.txt"), []byte{0x00, 0x01, 0x02, 0x03}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cookie, csrfToken, _ := doJSONLogin(t, srv.Handler(), creds, false)
+
+	// Extensionless Dockerfile is detected as text with dockerfile language.
+	getReq := httptest.NewRequest(http.MethodGet, "/api/fs/file?path=Dockerfile", nil)
+	getReq.AddCookie(cookie)
+	getRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(getRec, getReq)
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("GET Dockerfile status = %d, want 200", getRec.Code)
+	}
+
+	var fileResp struct {
+		Kind     string `json:"kind"`
+		Language string `json:"language"`
+		Content  string `json:"content"`
+		Editable bool   `json:"editable"`
+	}
+	if err := json.Unmarshal(getRec.Body.Bytes(), &fileResp); err != nil {
+		t.Fatal(err)
+	}
+	if fileResp.Kind != "text" || fileResp.Language != "dockerfile" || !fileResp.Editable || fileResp.Content != "FROM alpine:3.20\n" {
+		t.Fatalf("unexpected Dockerfile response: %+v", fileResp)
+	}
+
+	// Binary disguised as .txt must not be returned as editable text.
+	binReq := httptest.NewRequest(http.MethodGet, "/api/fs/file?path=binary.txt", nil)
+	binReq.AddCookie(cookie)
+	binRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(binRec, binReq)
+	if binRec.Code != http.StatusOK {
+		t.Fatalf("GET binary.txt status = %d, want 200", binRec.Code)
+	}
+	var binResp struct {
+		Kind     string `json:"kind"`
+		Editable bool   `json:"editable"`
+	}
+	if err := json.Unmarshal(binRec.Body.Bytes(), &binResp); err != nil {
+		t.Fatal(err)
+	}
+	if binResp.Kind != "binary" || binResp.Editable {
+		t.Fatalf("expected binary non-editable classification, got %+v", binResp)
+	}
+
+	// PUT without CSRF fails with 403; PUT with CSRF saves atomically.
+	payload := []byte(`{"path":"Dockerfile","content":"FROM alpine:3.21\n"}`)
+	noCSRF := httptest.NewRequest(http.MethodPut, "/api/fs/file", bytes.NewReader(payload))
+	noCSRF.AddCookie(cookie)
+	noCSRFRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(noCSRFRec, noCSRF)
+	if noCSRFRec.Code != http.StatusForbidden {
+		t.Fatalf("PUT without CSRF status = %d, want 403", noCSRFRec.Code)
+	}
+
+	saveReq := httptest.NewRequest(http.MethodPut, "/api/fs/file", bytes.NewReader(payload))
+	saveReq.AddCookie(cookie)
+	saveReq.Header.Set("X-CSRF-Token", csrfToken)
+	saveRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(saveRec, saveReq)
+	if saveRec.Code != http.StatusOK {
+		t.Fatalf("PUT with CSRF status = %d, want 200: %s", saveRec.Code, saveRec.Body.String())
+	}
+
+	updated, err := os.ReadFile(filepath.Join(rootDir, "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(updated) != "FROM alpine:3.21\n" {
+		t.Errorf("saved content = %q, want updated Dockerfile", string(updated))
+	}
+}
+

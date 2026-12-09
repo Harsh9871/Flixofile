@@ -3,12 +3,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { AuthService } from './core/auth.service';
+import { MonacoLoaderService } from './core/monaco-loader.service';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: MonacoLoaderService,
+          useValue: { load: () => new Promise(() => {}) },
+        },
+      ],
     }).compileComponents();
   });
 
@@ -56,6 +64,54 @@ describe('App', () => {
     expect(el.textContent).toContain('Read-only');
     expect(el.textContent).toContain('docs');
     expect(el.textContent).toContain('README.md');
+    httpTesting.verify();
+  });
+
+  it('should load text file content when selected in the browser', async () => {
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    auth.status.set('authenticated');
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    httpTesting
+      .expectOne('/api/auth/session')
+      .flush({ authenticated: true, csrfToken: 'tok', readOnly: false });
+    httpTesting.expectOne('/api/fs/list').flush({
+      path: '.',
+      readOnly: false,
+      entries: [
+        { name: 'Dockerfile', path: 'Dockerfile', isDir: false, size: 17, modTime: '2026-12-09T10:00:00Z' },
+      ],
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('tbody tr') as HTMLElement;
+    row.click();
+    fixture.detectChanges();
+
+    const fileReq = httpTesting.expectOne('/api/fs/file?path=Dockerfile');
+    fileReq.flush({
+      path: 'Dockerfile',
+      name: 'Dockerfile',
+      size: 17,
+      modTime: '2026-12-09T10:00:00Z',
+      kind: 'text',
+      language: 'dockerfile',
+      mimeType: 'text/plain; charset=utf-8',
+      editable: true,
+      content: 'FROM alpine:3.20\n',
+    });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('dockerfile');
+    expect(el.textContent).toContain('Save');
     httpTesting.verify();
   });
 });
