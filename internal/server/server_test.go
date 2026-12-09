@@ -482,5 +482,13 @@ func TestAccessModesAndOriginProtection(t *testing.T) {
 	if rec.Header().Get("Strict-Transport-Security") == "" {
 		t.Errorf("expected HSTS header in public TLS mode")
 	}
+
+	// Unknown /api/ path must return JSON 404, not SPA index.html.
+	unknownAPI := newLocalReq(http.MethodGet, "/api/does-not-exist", nil)
+	unknownRec := httptest.NewRecorder()
+	localSrv.Handler().ServeHTTP(unknownRec, unknownAPI)
+	if unknownRec.Code != http.StatusNotFound || !strings.Contains(unknownRec.Header().Get("Content-Type"), "application/json") {
+		t.Errorf("unknown /api/ route status=%d ct=%q, want JSON 404", unknownRec.Code, unknownRec.Header().Get("Content-Type"))
+	}
 }
 
