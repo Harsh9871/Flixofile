@@ -1,0 +1,20 @@
+# Compiled binaries
+/flixofile
+/flixofile-*
+*.exe
+
+# Go test / coverage artifacts
+/coverage.out
+*.test
+
+# Angular frontend build & dependencies
+/web/node_modules/
+/web/dist/
+/web/.angular/
+
+# Embedded frontend output copied for Go embed
+/internal/webui/dist/
+
+# Editor / OS files
+.DS_Store
+*.swp
