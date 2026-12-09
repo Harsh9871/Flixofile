@@ -17,7 +17,8 @@ test:
 	go test -count=1 -race ./...
 	cd $(WEB_DIR) && NG_CLI_ANALYTICS=false npx ng test --watch=false
 
-install: build
+install:
+	@test -f $(BINARY) || (echo "Run 'make build' first as your normal user." && exit 1)
 	install -d "$(DESTDIR)/usr/local/bin"
 	install -m 0755 $(BINARY) "$(DESTDIR)/usr/local/bin/$(BINARY)"
 
