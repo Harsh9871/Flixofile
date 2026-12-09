@@ -18,3 +18,23 @@ export interface ListResponse {
   readOnly: boolean;
   entries: FsEntry[];
 }
+
+export type FileKind = 'text' | 'image' | 'pdf' | 'binary';
+
+export interface FileContentResponse {
+  path: string;
+  name: string;
+  size: number;
+  modTime: string;
+  kind: FileKind;
+  language?: string;
+  mimeType: string;
+  editable: boolean;
+  tooLargeForEditor?: boolean;
+  content?: string;
+}
+
+export interface SaveFileResponse {
+  saved: boolean;
+  entry: FsEntry;
+}
