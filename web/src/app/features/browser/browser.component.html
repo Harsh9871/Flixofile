@@ -1,392 +1,506 @@
-<div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-  <header class="border-b border-slate-200 bg-white">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-      <div class="flex items-center gap-3">
-        <span class="text-base font-semibold tracking-tight text-slate-900">Flixofile</span>
-        @if (auth.readOnly()) {
-          <span class="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
-            Read-only
-          </span>
-        } @else {
-          <span class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
-            Read-write
-          </span>
-        }
+<div class="flex h-screen flex-col overflow-hidden bg-[#0B0D12] text-zinc-100">
+  <!-- Top Command Header -->
+  <header class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-zinc-800/90 bg-[#10131B] px-4">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <div class="flex h-7 w-7 items-center justify-center rounded-md border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+          </svg>
+        </div>
+        <span class="text-sm font-semibold tracking-tight text-zinc-100">Flixofile</span>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <form (ngSubmit)="runSearch()" class="flex items-center gap-1">
+      @if (auth.readOnly()) {
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+          <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+          Read-only
+        </span>
+      } @else {
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+          Read-write
+        </span>
+      }
+    </div>
+
+    <div class="flex items-center gap-2">
+      <form (ngSubmit)="runSearch()" class="flex items-center gap-1.5">
+        <div class="relative flex items-center">
+          <svg
+            class="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-500"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="m20 20-3.5-3.5" />
+          </svg>
           <input
             type="search"
             name="searchQuery"
             [(ngModel)]="searchQuery"
             placeholder="Search files & folders..."
-            class="w-44 rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none sm:w-56"
+            class="h-8 w-44 rounded-md border border-zinc-800 bg-[#0B0D12] pr-2.5 pl-8 text-xs text-zinc-100 placeholder-zinc-500 transition focus:border-cyan-500/60 focus:outline-none sm:w-64"
           />
+        </div>
+        <button
+          type="submit"
+          class="h-8 rounded-md border border-zinc-800 bg-[#151924] px-2.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+        >
+          Search
+        </button>
+        @if (activeSearch() !== null) {
           <button
-            type="submit"
-            class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            type="button"
+            (click)="clearSearch()"
+            class="h-8 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
           >
-            Search
+            Clear
           </button>
-          @if (activeSearch() !== null) {
-            <button
-              type="button"
-              (click)="clearSearch()"
-              class="rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
-            >
-              Clear
-            </button>
-          }
-        </form>
+        }
+      </form>
 
-        <button
-          type="button"
-          (click)="refresh()"
-          class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Refresh
-        </button>
-        <button
-          type="button"
-          (click)="auth.logout()"
-          class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Sign out
-        </button>
-      </div>
+      <button
+        type="button"
+        (click)="refresh()"
+        title="Refresh"
+        aria-label="Refresh"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-800 bg-[#151924] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100"
+      >
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        (click)="auth.logout()"
+        class="h-8 rounded-md border border-zinc-800 bg-[#151924] px-3 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+      >
+        Sign out
+      </button>
     </div>
   </header>
 
-  <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6">
-    <!-- Breadcrumb + Action Bar -->
-    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-1 text-sm">
-        @if (activeSearch(); as q) {
-          <span class="px-1.5 py-0.5 text-xs font-medium text-slate-600">
-            Search results for "<span class="font-semibold text-slate-900">{{ q }}</span>"
-          </span>
-        } @else {
-          @for (crumb of breadcrumbs(); track crumb.path; let last = $last) {
-            @if (!$first) {
-              <span class="text-slate-400">/</span>
-            }
-            <button
-              type="button"
-              (click)="loadDirectory(crumb.path)"
-              [class]="
-                last
-                  ? 'rounded px-1.5 py-0.5 font-medium text-slate-900'
-                  : 'rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              "
-            >
-              {{ crumb.label }}
-            </button>
-          }
-        }
-      </nav>
-
-      <div class="flex flex-wrap items-center gap-2">
-        @if (canGoUp() && activeSearch() === null) {
-          <button
-            type="button"
-            (click)="goUp()"
-            class="rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Up
-          </button>
-        }
-
-        @if (!auth.readOnly() && activeSearch() === null) {
-          <button
-            type="button"
-            (click)="openCreateModal(false)"
-            class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            New File
-          </button>
-          <button
-            type="button"
-            (click)="openCreateModal(true)"
-            class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            New Folder
-          </button>
-          <label
-            class="cursor-pointer rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800"
-          >
-            @if (uploading()) {
-              Uploading...
-            } @else {
-              Upload
-            }
-            <input
-              type="file"
-              multiple
-              class="hidden"
-              [disabled]="uploading()"
-              (change)="onFilesSelected($event)"
-            />
-          </label>
-        }
-      </div>
+  <!-- Inline Alerts -->
+  @if (errorMessage(); as err) {
+    <div class="flex items-center justify-between border-b border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-300">
+      <span>{{ err }}</span>
+      <button type="button" (click)="dismissError()" class="text-rose-400 hover:text-rose-200">Dismiss</button>
     </div>
+  }
+  @if (statusMessage(); as msg) {
+    <div class="flex items-center justify-between border-b border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-300">
+      <span>{{ msg }}</span>
+      <button type="button" (click)="dismissStatus()" class="text-emerald-400 hover:text-emerald-200">Dismiss</button>
+    </div>
+  }
 
-    @if (errorMessage(); as err) {
-      <div class="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
-        {{ err }}
-      </div>
-    }
-
-    @if (statusMessage(); as msg) {
-      <div class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-        {{ msg }}
-      </div>
-    }
-
-    <!-- Main Two-Pane Workspace -->
-    <div class="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
-      <!-- File Browser -->
-      <section class="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-5">
-        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-          <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Files</h2>
-          <span class="text-xs text-slate-500">{{ entries().length }} items</span>
+  <!-- Full-Viewport Split Workbench -->
+  <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
+    <!-- Left File Explorer Sidebar -->
+    <aside
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave($event)"
+      (drop)="onDrop($event)"
+      class="relative flex h-72 shrink-0 flex-col border-b border-zinc-800/90 bg-[#10131B] lg:h-full lg:w-[400px] lg:border-r lg:border-b-0 xl:w-[430px]"
+    >
+      @if (dragOver()) {
+        <div class="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-cyan-400/70 bg-cyan-950/60 backdrop-blur-xs">
+          <div class="text-center">
+            <div class="text-sm font-semibold text-cyan-200">Drop files to upload</div>
+            <div class="mt-0.5 text-xs text-cyan-300/80">Saves into {{ currentPath() }}</div>
+          </div>
         </div>
+      }
 
-        @if (loading()) {
-          <div class="px-4 py-12 text-center text-sm text-slate-500">Loading...</div>
-        } @else if (entries().length === 0) {
-          <div class="px-4 py-12 text-center text-sm text-slate-500">
-            @if (activeSearch() !== null) {
-              No matching files or folders found.
+      <!-- Explorer Breadcrumb + Actions Bar -->
+      <div class="flex flex-col gap-2 border-b border-zinc-800/90 px-3 py-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <nav aria-label="Breadcrumb" class="flex min-w-0 flex-wrap items-center gap-0.5 font-mono text-xs">
+            @if (activeSearch(); as q) {
+              <span class="truncate text-zinc-400">
+                search: <span class="text-cyan-300">"{{ q }}"</span>
+              </span>
             } @else {
-              This directory is empty.
-            }
-          </div>
-        } @else {
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead class="border-b border-slate-100 bg-slate-50 text-xs font-medium text-slate-500">
-                <tr>
-                  <th class="px-4 py-2">Name</th>
-                  <th class="px-3 py-2">Size</th>
-                  <th class="px-3 py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                @for (entry of entries(); track entry.path) {
-                  <tr
-                    (click)="openEntry(entry)"
-                    [class]="
-                      selectedEntry()?.path === entry.path
-                        ? 'cursor-pointer bg-slate-100'
-                        : 'cursor-pointer hover:bg-slate-50'
-                    "
-                  >
-                    <td class="px-4 py-2.5 font-medium text-slate-900">
-                      <div class="flex items-center gap-2 min-w-0">
-                        @if (entry.isDir) {
-                          <span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                            DIR
-                          </span>
-                        } @else {
-                          <span class="shrink-0 rounded bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
-                            FILE
-                          </span>
-                        }
-                        <div class="min-w-0">
-                          <div class="truncate">{{ entry.name }}</div>
-                          @if (activeSearch() !== null) {
-                            <div class="truncate font-mono text-[11px] font-normal text-slate-400">
-                              {{ entry.path }}
-                            </div>
-                          }
-                        </div>
-                      </div>
-                    </td>
-                    <td class="px-3 py-2.5 whitespace-nowrap text-xs text-slate-600">
-                      {{ formatSize(entry.size, entry.isDir) }}
-                    </td>
-                    <td class="px-3 py-2.5 whitespace-nowrap text-right text-xs">
-                      <div class="inline-flex items-center gap-1.5">
-                        @if (!entry.isDir) {
-                          <a
-                            [href]="downloadUrl(entry.path)"
-                            (click)="$event.stopPropagation()"
-                            class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                          >
-                            Download
-                          </a>
-                        }
-                        @if (!auth.readOnly()) {
-                          <button
-                            type="button"
-                            (click)="openRenameModal(entry, $event)"
-                            class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                          >
-                            Rename
-                          </button>
-                          <button
-                            type="button"
-                            (click)="openDeleteModal(entry, $event)"
-                            class="rounded px-1.5 py-0.5 text-red-600 hover:bg-red-50 hover:text-red-800"
-                          >
-                            Delete
-                          </button>
-                        }
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </section>
-
-      <!-- Preview / Editor Panel -->
-      <section class="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-7">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
-          <div class="flex items-center gap-2 min-w-0">
-            <h2 class="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              Preview &amp; Editor
-            </h2>
-            @if (activeFile(); as file) {
-              <span class="truncate font-mono text-xs text-slate-600">{{ file.path }}</span>
-              @if (file.language) {
-                <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                  {{ file.language }}
-                </span>
-              }
-              @if (isDirty()) {
-                <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
-                  Unsaved
-                </span>
-              } @else if (saveNotice(); as notice) {
-                <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
-                  {{ notice }}
-                </span>
-              }
-            }
-          </div>
-
-          @if (activeFile(); as file) {
-            <div class="flex items-center gap-2">
-              <a
-                [href]="downloadUrl(file.path)"
-                class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Download
-              </a>
-              @if (file.kind === 'text' && file.editable) {
-                @if (isDirty()) {
-                  <button
-                    type="button"
-                    (click)="discardChanges()"
-                    class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Discard
-                  </button>
+              @for (crumb of breadcrumbs(); track crumb.path; let last = $last) {
+                @if (!$first) {
+                  <span class="text-zinc-600">/</span>
                 }
                 <button
                   type="button"
-                  (click)="saveActiveFile()"
-                  [disabled]="!isDirty() || saving()"
-                  class="rounded bg-slate-900 px-3 py-1 text-xs font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  (click)="loadDirectory(crumb.path)"
+                  [class]="
+                    last
+                      ? 'rounded px-1.5 py-0.5 font-semibold text-zinc-100'
+                      : 'rounded px-1.5 py-0.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100'
+                  "
                 >
-                  @if (saving()) {
-                    Saving...
-                  } @else {
-                    Save
-                  }
+                  {{ crumb.label }}
                 </button>
               }
-            </div>
+            }
+          </nav>
+
+          @if (canGoUp() && activeSearch() === null) {
+            <button
+              type="button"
+              (click)="goUp()"
+              title="Parent directory"
+              class="shrink-0 rounded border border-zinc-800 bg-[#151924] px-2 py-0.5 font-mono text-[11px] text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+            >
+              ..
+            </button>
           }
         </div>
 
-        @if (fileLoading()) {
-          <div class="flex flex-1 items-center justify-center p-12 text-sm text-slate-500">
-            Loading file...
-          </div>
-        } @else if (activeFile(); as file) {
-          @if (file.kind === 'text') {
-            <div class="flex-1">
-              <app-monaco-editor
-                [value]="editorContent()"
-                [language]="file.language || 'plaintext'"
-                [readOnly]="!file.editable"
-                (valueChange)="onEditorChange($event)"
-                (saveRequested)="saveActiveFile()"
-              />
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-medium tracking-wider text-zinc-500 uppercase">
+            {{ entries().length }} items
+          </span>
+
+          @if (!auth.readOnly() && activeSearch() === null) {
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                (click)="openCreateModal(false)"
+                class="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#151924] px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+              >
+                <svg class="h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" d="M12 5v14M5 12h14" />
+                </svg>
+                File
+              </button>
+              <button
+                type="button"
+                (click)="openCreateModal(true)"
+                class="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#151924] px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+              >
+                <svg class="h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" d="M12 5v14M5 12h14" />
+                </svg>
+                Folder
+              </button>
+              <label
+                class="inline-flex cursor-pointer items-center gap-1 rounded bg-cyan-500/90 px-2.5 py-1 text-[11px] font-semibold text-slate-950 transition hover:bg-cyan-400"
+              >
+                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16" />
+                </svg>
+                @if (uploading()) {
+                  Uploading...
+                } @else {
+                  Upload
+                }
+                <input
+                  type="file"
+                  multiple
+                  class="hidden"
+                  [disabled]="uploading()"
+                  (change)="onFilesSelected($event)"
+                />
+              </label>
             </div>
-          } @else if (file.kind === 'image') {
-            <div class="flex flex-1 flex-col items-center justify-center gap-3 bg-slate-50 p-6">
+          }
+        </div>
+      </div>
+
+      <!-- Explorer List -->
+      <div class="min-h-0 flex-1 overflow-y-auto py-1">
+        @if (loading()) {
+          <div class="px-4 py-12 text-center text-xs text-zinc-500">Loading directory...</div>
+        } @else if (entries().length === 0) {
+          <div class="px-4 py-12 text-center text-xs text-zinc-500">
+            @if (activeSearch() !== null) {
+              No matching files or folders found.
+            } @else {
+              Empty directory. Drag files here or create a new file.
+            }
+          </div>
+        } @else {
+          <ul class="divide-y divide-zinc-800/40">
+            @for (entry of entries(); track entry.path) {
+              <li
+                (click)="openEntry(entry)"
+                [class]="
+                  selectedEntry()?.path === entry.path
+                    ? 'group flex cursor-pointer items-center justify-between gap-2 border-l-2 border-cyan-400 bg-cyan-500/10 px-3 py-2'
+                    : 'group flex cursor-pointer items-center justify-between gap-2 border-l-2 border-transparent px-3 py-2 transition hover:bg-zinc-800/50'
+                "
+              >
+                <div class="flex min-w-0 flex-1 items-center gap-2.5">
+                  @switch (fileBadgeKind(entry)) {
+                    @case ('dir') {
+                      <svg class="h-4 w-4 shrink-0 text-amber-400/90" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M3 6.75A2.75 2.75 0 0 1 5.75 4h3.59a2.75 2.75 0 0 1 1.94.8l1.22 1.2H18.25A2.75 2.75 0 0 1 21 8.75v8.5A2.75 2.75 0 0 1 18.25 20H5.75A2.75 2.75 0 0 1 3 17.25v-10.5Z" />
+                      </svg>
+                    }
+                    @case ('image') {
+                      <svg class="h-4 w-4 shrink-0 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <rect x="3" y="4" width="18" height="16" rx="2" />
+                        <circle cx="8.5" cy="9.5" r="1.5" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 16-5-5-6 6-2-2-5 5" />
+                      </svg>
+                    }
+                    @case ('pdf') {
+                      <svg class="h-4 w-4 shrink-0 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5" />
+                      </svg>
+                    }
+                    @case ('code') {
+                      <svg class="h-4 w-4 shrink-0 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m8 9-3 3 3 3m8-6 3 3-3 3m-5 2 2-10" />
+                      </svg>
+                    }
+                    @default {
+                      <svg class="h-4 w-4 shrink-0 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5" />
+                      </svg>
+                    }
+                  }
+
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-xs font-medium text-zinc-200">{{ entry.name }}</div>
+                    @if (activeSearch() !== null) {
+                      <div class="truncate font-mono text-[10px] text-zinc-500">{{ entry.path }}</div>
+                    }
+                  </div>
+                </div>
+
+                <div class="flex shrink-0 items-center gap-1">
+                  <span class="mr-1 font-mono text-[11px] tabular-nums text-zinc-500">
+                    {{ formatSize(entry.size, entry.isDir) }}
+                  </span>
+
+                  <div class="flex items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                    @if (!entry.isDir) {
+                      <a
+                        [href]="downloadUrl(entry.path)"
+                        (click)="$event.stopPropagation()"
+                        title="Download"
+                        aria-label="Download"
+                        class="rounded p-1 text-zinc-400 hover:bg-zinc-700/70 hover:text-zinc-100"
+                      >
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16" />
+                        </svg>
+                      </a>
+                    }
+                    @if (!auth.readOnly()) {
+                      <button
+                        type="button"
+                        (click)="openRenameModal(entry, $event)"
+                        title="Rename"
+                        aria-label="Rename"
+                        class="rounded p-1 text-zinc-400 hover:bg-zinc-700/70 hover:text-zinc-100"
+                      >
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        (click)="openDeleteModal(entry, $event)"
+                        title="Delete"
+                        aria-label="Delete"
+                        class="rounded p-1 text-zinc-400 hover:bg-rose-500/20 hover:text-rose-400"
+                      >
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" />
+                        </svg>
+                      </button>
+                    }
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </aside>
+
+    <!-- Right Workspace: Editor & Preview Canvas -->
+    <section class="flex min-h-0 min-w-0 flex-1 flex-col bg-[#0B0D12]">
+      @if (fileLoading()) {
+        <div class="flex flex-1 items-center justify-center gap-2 text-xs text-zinc-400">
+          <span class="h-2 w-2 animate-pulse rounded-full bg-cyan-400"></span>
+          <span>Opening file...</span>
+        </div>
+      } @else if (activeFile(); as file) {
+        <!-- Active File Header Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 bg-[#10131B] px-4 py-2">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <span class="truncate font-mono text-xs font-medium text-zinc-100">{{ file.path }}</span>
+            @if (file.language) {
+              <span class="rounded border border-zinc-700/80 bg-zinc-800/80 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                {{ file.language }}
+              </span>
+            }
+            <span class="hidden font-mono text-[11px] text-zinc-500 sm:inline">
+              {{ formatSize(file.size, false) }}
+            </span>
+            @if (isDirty()) {
+              <span class="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+                Unsaved
+              </span>
+            } @else if (saveNotice(); as notice) {
+              <span class="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                {{ notice }}
+              </span>
+            }
+          </div>
+
+          <div class="flex items-center gap-2">
+            <a
+              [href]="downloadUrl(file.path)"
+              class="rounded border border-zinc-800 bg-[#151924] px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+            >
+              Download
+            </a>
+
+            @if (file.kind === 'text' && file.editable) {
+              @if (isDirty()) {
+                <button
+                  type="button"
+                  (click)="discardChanges()"
+                  class="rounded border border-zinc-800 bg-[#151924] px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+                >
+                  Discard
+                </button>
+              }
+              <button
+                type="button"
+                (click)="saveActiveFile()"
+                [disabled]="!isDirty() || saving()"
+                class="rounded bg-cyan-500 px-3 py-1 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                @if (saving()) {
+                  Saving...
+                } @else {
+                  Save
+                }
+              </button>
+            }
+
+            <button
+              type="button"
+              (click)="closeActiveFile()"
+              title="Close"
+              aria-label="Close file"
+              class="rounded p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active File Body -->
+        @if (file.kind === 'text') {
+          <div class="min-h-0 flex-1">
+            <app-monaco-editor
+              [value]="editorContent()"
+              [language]="file.language || 'plaintext'"
+              [readOnly]="!file.editable"
+              (valueChange)="onEditorChange($event)"
+              (saveRequested)="saveActiveFile()"
+            />
+          </div>
+        } @else if (file.kind === 'image') {
+          <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto p-6">
+            <div class="checkerboard-dark rounded-lg border border-zinc-800 p-3 shadow-xl">
               <img
                 [src]="rawUrl(file.path)"
                 [alt]="file.name"
-                class="max-h-[520px] max-w-full rounded border border-slate-200 bg-white object-contain"
+                class="max-h-[70vh] max-w-full rounded object-contain"
               />
-              <div class="text-xs text-slate-500">
-                {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
-              </div>
             </div>
-          } @else if (file.kind === 'pdf') {
-            <div class="flex flex-1 flex-col">
-              @if (pdfSafeUrl(); as pdfUrl) {
-                <iframe [src]="pdfUrl" [title]="file.name" class="h-[540px] w-full flex-1 border-0"></iframe>
-              }
+            <div class="font-mono text-xs text-zinc-500">
+              {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
             </div>
-          } @else {
-            <div class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-              <div class="text-sm font-medium text-slate-800">{{ file.name }}</div>
-              <div class="text-xs text-slate-500">
-                {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
-              </div>
-              <p class="max-w-md text-xs text-slate-500">
-                @if (file.tooLargeForEditor) {
-                  This file exceeds the 5 MB inline editor limit. Download it to view or edit locally.
-                } @else {
-                  Binary files cannot be edited in the browser. Download the file instead.
-                }
-              </p>
-              <a
-                [href]="downloadUrl(file.path)"
-                class="rounded-md bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
-              >
-                Download File
-              </a>
-            </div>
-          }
+          </div>
+        } @else if (file.kind === 'pdf') {
+          <div class="min-h-0 flex-1 bg-zinc-950">
+            @if (pdfSafeUrl(); as pdfUrl) {
+              <iframe [src]="pdfUrl" [title]="file.name" class="h-full w-full border-0"></iframe>
+            }
+          </div>
         } @else {
-          <div class="flex flex-1 items-center justify-center p-12 text-center text-sm text-slate-500">
-            Select a file to preview, edit, or download.
+          <div class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-[#121620] text-zinc-400">
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5" />
+              </svg>
+            </div>
+            <div class="text-sm font-medium text-zinc-200">{{ file.name }}</div>
+            <div class="font-mono text-xs text-zinc-500">
+              {{ file.mimeType }} &bull; {{ formatSize(file.size, false) }}
+            </div>
+            <p class="max-w-md text-xs text-zinc-400">
+              @if (file.tooLargeForEditor) {
+                This file exceeds the 5 MB inline editor limit. Download it to inspect or edit locally.
+              } @else {
+                Binary files cannot be edited in the browser. Download the file instead.
+              }
+            </p>
+            <a
+              [href]="downloadUrl(file.path)"
+              class="mt-1 rounded-md bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
+            >
+              Download File
+            </a>
           </div>
         }
-      </section>
-    </div>
-  </main>
+      } @else {
+        <!-- Minimal Workbench Empty State -->
+        <div class="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+          <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-800/90 bg-[#121620] text-zinc-500">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m8 9-3 3 3 3m8-6 3 3-3 3m-5 2 2-10" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-sm font-medium text-zinc-300">No file selected</p>
+            <p class="mt-1 text-xs text-zinc-500">
+              Select any text file, config, image, or PDF from the explorer to inspect or edit.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-1 font-mono text-[11px] text-zinc-500">
+            <span class="rounded border border-zinc-800 bg-[#121620] px-2 py-1">Ctrl+S save</span>
+            <span class="rounded border border-zinc-800 bg-[#121620] px-2 py-1">Drag &amp; drop upload</span>
+          </div>
+        </div>
+      }
+    </section>
+  </div>
 
   <!-- Create / Rename / Delete Confirmation Modal -->
   @if (modalAction(); as action) {
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4">
-      <div class="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-5 shadow-lg">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-xs">
+      <div class="w-full max-w-sm rounded-xl border border-zinc-800 bg-[#121620] p-5 shadow-2xl shadow-black/60">
         @if (action.kind === 'delete') {
-          <h3 class="text-base font-semibold text-slate-900">Confirm deletion</h3>
-          <p class="mt-2 text-sm text-slate-600">
+          <h3 class="text-sm font-semibold text-zinc-100">Confirm deletion</h3>
+          <p class="mt-2 text-xs leading-relaxed text-zinc-400">
             Delete
-            <span class="font-mono font-medium text-slate-900">{{ action.entry.name }}</span>
+            <span class="font-mono font-semibold text-zinc-100">{{ action.entry.name }}</span>
             @if (action.entry.isDir) {
               and all of its contents
             }
-            ? This cannot be undone.
+            ? This action cannot be undone.
           </p>
           <div class="mt-5 flex justify-end gap-2">
             <button
               type="button"
               (click)="closeModal()"
               [disabled]="actionBusy()"
-              class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              class="rounded-md border border-zinc-700 bg-zinc-800/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
             >
               Cancel
             </button>
@@ -394,7 +508,7 @@
               type="button"
               (click)="confirmModalAction()"
               [disabled]="actionBusy()"
-              class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
+              class="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
             >
               @if (actionBusy()) {
                 Deleting...
@@ -404,7 +518,7 @@
             </button>
           </div>
         } @else {
-          <h3 class="text-base font-semibold text-slate-900">
+          <h3 class="text-sm font-semibold text-zinc-100">
             @switch (action.kind) {
               @case ('new-file') {
                 New file
@@ -423,7 +537,7 @@
               name="modalInput"
               [(ngModel)]="modalInput"
               required
-              class="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              class="block w-full rounded-lg border border-zinc-700/80 bg-[#0B0D12] px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:border-cyan-500/70 focus:outline-none"
               placeholder="Enter name"
             />
             <div class="flex justify-end gap-2">
@@ -431,14 +545,14 @@
                 type="button"
                 (click)="closeModal()"
                 [disabled]="actionBusy()"
-                class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                class="rounded-md border border-zinc-700 bg-zinc-800/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 [disabled]="actionBusy()"
-                class="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+                class="rounded-md bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60"
               >
                 @if (actionBusy()) {
                   Working...
