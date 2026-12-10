@@ -1,4 +1,5 @@
 name: flixofile
+title: Flixofile
 base: core24
 adopt-info: flixofile
 summary: Lightweight self-hosted web file manager for Linux servers
@@ -9,6 +10,10 @@ description: |
   text detection, Monaco Editor, drag-and-drop uploads, downloads, and
   image/PDF previews.
 license: GPL-3.0-or-later
+website: https://harsh9871.github.io/Flixofile/
+source-code: https://github.com/Harsh9871/Flixofile
+issues: https://github.com/Harsh9871/Flixofile/issues
+contact: mailto:raithathaproduction@gmail.com
 grade: stable
 confinement: classic
 
