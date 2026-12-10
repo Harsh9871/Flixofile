@@ -13,7 +13,13 @@ A lightweight, self-hosted, single-binary web file manager for Linux servers.
 
 ## Installation (Ubuntu / Debian)
 
-One-line install (`amd64` & `arm64`):
+### Snap (Ubuntu)
+
+```bash
+sudo snap install flixofile --classic
+```
+
+### One-line `apt` installer (`amd64` & `arm64`)
 
 ```bash
 curl -fsSL https://harsh9871.github.io/Flixofile/install.sh | sudo sh
