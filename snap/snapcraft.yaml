@@ -15,7 +15,7 @@ source-code: https://github.com/Harsh9871/Flixofile
 issues: https://github.com/Harsh9871/Flixofile/issues
 contact: mailto:raithathaproduction@gmail.com
 grade: stable
-confinement: classic
+confinement: strict
 
 platforms:
   amd64:
@@ -24,6 +24,11 @@ platforms:
 apps:
   flixofile:
     command: bin/flixofile
+    plugs:
+      - network
+      - network-bind
+      - home
+      - removable-media
 
 parts:
   flixofile:

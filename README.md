@@ -16,8 +16,10 @@ A lightweight, self-hosted, single-binary web file manager for Linux servers.
 ### Snap (Ubuntu)
 
 ```bash
-sudo snap install flixofile --classic
+sudo snap install flixofile
 ```
+
+*(Runs in strict confinement for `$HOME` directories; for system paths like `/var/www` or `/etc`, use the `.deb` / `install.sh` installer below.)*
 
 ### One-line `apt` installer (`amd64` & `arm64`)
 
