@@ -11,9 +11,15 @@ A lightweight, self-hosted, single-binary web file manager for Linux servers.
 - **Monaco Editor & Previews:** Built-in syntax-highlighted editor with atomic saves, inline image & PDF previews, multipart uploads, downloads, and search.
 - **Single Linux binary:** Angular + Tailwind CSS + Monaco Editor production assets are embedded directly into the Go executable.
 
-## Installation (Ubuntu / Debian via `apt`)
+## Installation (Ubuntu / Debian)
 
-Once the signed APT repository is published on GitHub Pages (`gh-pages`):
+One-line install (`amd64` & `arm64`):
+
+```bash
+curl -fsSL https://harsh9871.github.io/Flixofile/install.sh | sudo sh
+```
+
+Or configure the signed APT repository manually:
 
 ```bash
 curl -fsSL https://harsh9871.github.io/Flixofile/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/flixofile.gpg

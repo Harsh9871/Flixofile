@@ -8,6 +8,7 @@ SITE_DIR="${1:?site_dir required}"
 DEB_DIR="${2:?deb_dir required}"
 GPG_KEY_ID="${3:-}"
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APT_DIR="${SITE_DIR}/apt"
 POOL_DIR="${APT_DIR}/pool/main/f/flixofile"
 mkdir -p "${POOL_DIR}"
@@ -52,6 +53,9 @@ if [[ -n "${GPG_KEY_ID}" ]]; then
   gpg --armor --export "${GPG_KEY_ID}" > "${SITE_DIR}/gpg.key"
 fi
 
+cp -f "${SCRIPT_DIR}/install.sh" "${SITE_DIR}/install.sh"
+chmod 0644 "${SITE_DIR}/install.sh"
+
 cat > "${SITE_DIR}/index.html" <<'EOF'
 <!doctype html>
 <html lang="en">
@@ -65,8 +69,10 @@ cat > "${SITE_DIR}/index.html" <<'EOF'
   </style>
 </head>
 <body>
-  <h1>//flixofile APT Repository</h1>
-  <p>Install Flixofile on Debian / Ubuntu (amd64 &amp; arm64):</p>
+  <h1>//flixofile</h1>
+  <p>One-line install on Debian / Ubuntu (amd64 &amp; arm64):</p>
+  <pre>curl -fsSL https://harsh9871.github.io/Flixofile/install.sh | sudo sh</pre>
+  <p>Or configure APT manually:</p>
   <pre>curl -fsSL https://harsh9871.github.io/Flixofile/gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/flixofile.gpg
 echo "deb [signed-by=/usr/share/keyrings/flixofile.gpg] https://harsh9871.github.io/Flixofile/apt stable main" | sudo tee /etc/apt/sources.list.d/flixofile.list
 sudo apt update &amp;&amp; sudo apt install flixofile</pre>
