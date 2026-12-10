@@ -1,7 +1,7 @@
 name: flixofile
 title: Flixofile
 base: core24
-adopt-info: flixofile
+version: '0.1.2'
 summary: Lightweight self-hosted web file manager for Linux servers
 description: |
   Flixofile is a single-binary web file manager for Linux servers.
@@ -39,15 +39,9 @@ parts:
       - node/24/stable
     build-packages:
       - ca-certificates
-      - git
     override-build: |
       set -eu
-      git config --global --add safe.directory "${CRAFT_PART_SRC}" || true
-      VERSION="$(git -C "${CRAFT_PART_SRC}" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
-      if [ -z "${VERSION}" ]; then
-        VERSION="0.1.1"
-      fi
-      craftctl set version="${VERSION}"
+      VERSION="${CRAFT_PROJECT_VERSION}"
 
       cd "${CRAFT_PART_BUILD}/web"
       npm ci
