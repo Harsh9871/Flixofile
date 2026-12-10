@@ -1,0 +1,54 @@
+name: flixofile
+base: core24
+adopt-info: flixofile
+summary: Lightweight self-hosted web file manager for Linux servers
+description: |
+  Flixofile is a single-binary web file manager for Linux servers.
+  Run `flixofile` in any directory to start a server with rotating
+  60-second temporary credentials, Go os.Root path confinement, content-based
+  text detection, Monaco Editor, drag-and-drop uploads, downloads, and
+  image/PDF previews.
+license: GPL-3.0-or-later
+grade: stable
+confinement: classic
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  flixofile:
+    command: bin/flixofile
+
+parts:
+  flixofile:
+    plugin: nil
+    source: .
+    build-snaps:
+      - go/1.27/stable
+      - node/24/stable
+    build-packages:
+      - ca-certificates
+      - git
+    override-build: |
+      set -eu
+      git config --global --add safe.directory "${CRAFT_PART_SRC}" || true
+      VERSION="$(git -C "${CRAFT_PART_SRC}" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
+      if [ -z "${VERSION}" ]; then
+        VERSION="0.1.1"
+      fi
+      craftctl set version="${VERSION}"
+
+      cd "${CRAFT_PART_BUILD}/web"
+      npm ci
+      NG_CLI_ANALYTICS=false npm run build
+      cd "${CRAFT_PART_BUILD}"
+
+      find internal/webui/dist -mindepth 1 ! -name '.gitkeep' -delete
+      cp -R web/dist/flixofile-web/browser/. internal/webui/dist/
+
+      install -d "${CRAFT_PART_INSTALL}/bin"
+      CGO_ENABLED=0 GOOS=linux GOARCH="${CRAFT_ARCH_BUILD_FOR}" \
+        go build -trimpath \
+        -ldflags="-s -w -X github.com/Harsh9871/Flixofile/internal/config.Version=${VERSION}" \
+        -o "${CRAFT_PART_INSTALL}/bin/flixofile" ./cmd/flixofile
