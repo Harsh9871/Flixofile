@@ -1,0 +1,57 @@
+Package: flixofile
+Architecture: arm64
+Version: 0.1.0
+Priority: optional
+Section: utils
+Maintainer: Harsh Raithatha <raithathaproduction@gmail.com>
+Installed-Size: 24648
+Filename: pool/main/f/flixofile/flixofile_0.1.0_arm64.deb
+Size: 5292218
+MD5sum: 07c760249e6879d227309e5fea35bf39
+SHA1: 5a20b61a26313ccbd2b2bfd418e6c23da1d0d74a
+SHA256: a9f29595f060b34d6e94b2ae99467fc896c2bc8e012663b6de62e609e242abaa
+SHA512: d565ae236aaaf4a639bc3f15b29739dd066236259fd3b2748be0c964675b9b73523eb24277b912da53967767e66a3effdb0e5ff13270cf7c596f090b6f531122
+Homepage: https://github.com/Harsh9871/Flixofile
+Description: Lightweight self-hosted web file manager for Linux servers
+ Flixofile provides a single-binary browser file manager confined with Go os.Root,
+ rotating temporary credentials, content-based text detection, Monaco Editor,
+ uploads, downloads, and image/PDF previews.
+
+Package: flixofile
+Architecture: arm64
+Version: 0.1.1
+Priority: optional
+Section: utils
+Maintainer: Harsh Raithatha <raithathaproduction@gmail.com>
+Installed-Size: 24648
+Filename: pool/main/f/flixofile/flixofile_0.1.1_arm64.deb
+Size: 5292622
+MD5sum: d1f8b7a3a7207a81a81839a9e4154d20
+SHA1: bb2488383ec1b133c6e378b08fa3ff4f311f673b
+SHA256: b888d7b0b0516045fb5d1c73efb7ef02be8507c658c011bc298983c2f5e55068
+SHA512: f84ed4f1a248709bf26c2daad43174dff767d038e67f62966ceb572544ee9df26b4540ce4dd5bf5990f9c152a77d409ec5bfd991c251522b0872853247b44437
+Homepage: https://github.com/Harsh9871/Flixofile
+Description: Lightweight self-hosted web file manager for Linux servers
+ Flixofile provides a single-binary browser file manager confined with Go os.Root,
+ rotating temporary credentials, content-based text detection, Monaco Editor,
+ uploads, downloads, and image/PDF previews.
+
+Package: flixofile
+Architecture: arm64
+Version: 0.1.2
+Priority: optional
+Section: utils
+Maintainer: Harsh Raithatha <raithathaproduction@gmail.com>
+Installed-Size: 24648
+Filename: pool/main/f/flixofile/flixofile_0.1.2_arm64.deb
+Size: 5292274
+MD5sum: 8e9e9cb080a7bd0b4c459ad9cd890a0b
+SHA1: 44848956ab232b78b69db8ed5558a24899ccf47e
+SHA256: 81db53ca3c2c295a85437c78dc3872a4606c81b863612ba4ebaacb3c9b3357f7
+SHA512: 4ecae4bf196cd9262a31597923bffb330f255fb1defa1c8c37c47daac0172f26b85cb9d7b44b0aec827f1f09202c5ba73bef6de909cef40bfde863cad2e70721
+Homepage: https://github.com/Harsh9871/Flixofile
+Description: Lightweight self-hosted web file manager for Linux servers
+ Flixofile provides a single-binary browser file manager confined with Go os.Root,
+ rotating temporary credentials, content-based text detection, Monaco Editor,
+ uploads, downloads, and image/PDF previews.
+

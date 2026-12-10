@@ -1,0 +1,51 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64
+Codename: stable
+Components: main
+Date: Thu, 10 Dec 2026 08:29:07 +0000
+Description: Flixofile APT repository
+Label: Flixofile
+Origin: Flixofile
+Suite: stable
+MD5Sum:
+ e4d1f5a1311e2b630482283d048fd178             2404 Release
+ ccd1eafb0255f024101580e1528c6880             2604 main/binary-amd64/Packages
+ 769216bfdcc53fca8b54bfaa1ab5c97f              981 main/binary-amd64/Packages.gz
+ f57fd654c736155292f70ff4a1d73bed             2604 main/binary-arm64/Packages
+ 56f20aa9cd687dcbe9816cc1da84cf5b              981 main/binary-arm64/Packages.gz
+SHA1:
+ 4aea8de0caaa05af149dfad9b121cd951da90056             2404 Release
+ 5841b797e1c35510dcdef3a65c7a67808f8335eb             2604 main/binary-amd64/Packages
+ 73e3f7e1a284a7aa042c314c3e24c7ecac255856              981 main/binary-amd64/Packages.gz
+ 2a3d22927cd0d6c9595188893c4bb2826c434b0d             2604 main/binary-arm64/Packages
+ 8ea9f6a0453ec554fcd9a24a82e0a8899186f635              981 main/binary-arm64/Packages.gz
+SHA256:
+ 84793cbb9c6d87d7408e0057aed1f51a59d0cf9f9e9c7c3e5952488af6d14c26             2404 Release
+ 2d87e149d8795da3e89506383b7020ec22df00481704b07b13c6fe3e81396f71             2604 main/binary-amd64/Packages
+ 2768454e96d99498a9a7950cbe58f734025cc25eb6338962ec55d322825ee29f              981 main/binary-amd64/Packages.gz
+ bc6b6913440b2c13b4e27a4a0e0257009273c8ea9666f776dd4f4cf4265c7d6f             2604 main/binary-arm64/Packages
+ 9b4a6f7ea9ece698c229ca2d0acd6287d50e393b2ea6e71ca9b14e206f05f4b0              981 main/binary-arm64/Packages.gz
+SHA512:
+ c93000614d14b2d29a17278a4abb1ed71c7fb2b0cc0a0a5889f6f8f3b8340bd3f5692746af9b0e11f543f3ab12a70caa8714adf2a71db59c9cbd8d2e025026d6             2404 Release
+ 24adb13a4c8864dc5cd8da44d8badd760be0752f24fadbfd81215b0daa7230d4f785c763a1e7b440fa036f6805ee813b97d7d01b9f021370f2e41c0751328b20             2604 main/binary-amd64/Packages
+ 727ea4af5752efd4eb57aa9b745fe2ed7352569fa83d6e3daa5896aa63b491f1f9deeca4f11d9f40dff555e875979f9a75f817f6a3d6ce0fbedfd051ca0e31db              981 main/binary-amd64/Packages.gz
+ 6c9aa11f82eb0e869727e4f3b90cf01d407743e95d5349445faa92e0dc36f078b1bc806c8dbecbcfef6a3a63f8e7e3c013e6069642ee8117240d1caa3a022e53             2604 main/binary-arm64/Packages
+ 225801228a300a0d740384dfde92bfaa56e47303368945a791bae010927c9e00d5a7fe7e373bdc415a7364ee6ecb816f82b3f7bac6e8786f5c640a343c8a61eb              981 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEElDciHEStzlOZC7eQRgZpcglUH7UFAmsaYtMACgkQRgZpcglU
+H7Wclg//VW16Ra8hWEmHwTdmDIZAFQdx74YFAYjJaQiozVE7/fWk5Rxd9CSKz83A
+dnSj7zBf56cRtUHLIQm04oDt18qZOYGCOSH8WoGoebgQj0RPqFCqYod1Vy1OxGnh
+sTbVfil8Vp5bOfXHq6RCgteiysR53KqUeb79jlEqNBW9uLN4Uu690NZ7KU/2JtBx
+mmxJkVcfvrEVOSSWFRtbpvYOwVTIKepA5eInBeVVQNUv8pjnnJep4Xcz5QwcRdCH
+mvuZE2PwT7yJ0dP1QgfJl78WWUZu+0yKr566tIOxwm7LU6I15zBeaKiVYRqgzg31
+sAxRMMSSvZZzHk1TPh/PY9NHVvU3WqprmzWmxTqZx4Csnthh+ATFqwl3HeqF8DeF
+qir5L4HtMc1q9bKumFkDAfz/c4RomYYkjcW3ue6q9ygDzRqjTmYHP/JaM8P9YvfU
+uXx1Lf81gWoTM+FRn1ScH4dEkEn9n8Q86qI93WZCVO2Z8m5Exj4q4IOf/pkDvCXC
+AYJZmlttreAlZrh2WCWB2/bA8Hz6JA251sFGddao41Mv6o93VmvA18py5KcU3xHw
+ydwuI/Hp5eoyc79DatwBeyTsrES5NCIWDYurD+HPkEBZNDz6MGyjAiX+DocuTia0
+2xa12iIREUCX1vHJnL7jke9UNvn/LKLDMtdtQ4OkDvtUd06+PrI=
+=VIQo
+-----END PGP SIGNATURE-----
