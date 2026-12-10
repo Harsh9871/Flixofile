@@ -4,6 +4,7 @@
 /dist/
 *.exe
 *.deb
+*.snap
 
 # Go test / coverage artifacts
 /coverage.out
